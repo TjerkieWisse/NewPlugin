@@ -17,17 +17,19 @@ option(KITNAP_BUILD_SCREENSHOT "Build the UI screenshot tool (Linux, needs a dis
 
 # Licence keys, sold through Polar (polar.sh). Without an organization ID there is no licence check:
 # anyone can use the build. Set them here, or with -D when configuring.
+# For now these are FortyVolts' Polar *sandbox* store, for testing with test purchases: switch them to
+# the live store (and https://api.polar.sh) before selling.
 #   KITNAP_POLAR_ORGANIZATION_ID  the store's organization ID (Polar: Settings, General)
 #   KITNAP_POLAR_BENEFIT_ID       optional: the KITNAP licence key benefit, so other products' keys don't count
 #   KITNAP_POLAR_API              https://api.polar.sh, or https://sandbox-api.polar.sh to try with test keys
 #   KITNAP_BUY_URL                where "Buy KITNAP" goes (the website, or a Polar checkout link)
 #   KITNAP_ACCOUNT_URL            the buyers' Polar customer portal, where their key and computers are
 foreach(_setting IN ITEMS
-        "KITNAP_POLAR_ORGANIZATION_ID="
+        "KITNAP_POLAR_ORGANIZATION_ID=93492df4-98df-4443-9d19-0f12e9c44706"
         "KITNAP_POLAR_BENEFIT_ID="
-        "KITNAP_POLAR_API=https://api.polar.sh"
-        "KITNAP_BUY_URL="
-        "KITNAP_ACCOUNT_URL=")
+        "KITNAP_POLAR_API=https://sandbox-api.polar.sh"
+        "KITNAP_BUY_URL=https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_XLB7dCxip7oOCtrvBeixUavSc4UmI2pWgbo0R00mvXg/redirect"
+        "KITNAP_ACCOUNT_URL=https://sandbox.polar.sh/fortyvolts/portal")
     string(FIND "${_setting}" "=" _eq)
     string(SUBSTRING "${_setting}" 0 ${_eq} _name)
     math(EXPR _eq "${_eq} + 1")

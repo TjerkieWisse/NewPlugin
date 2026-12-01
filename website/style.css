@@ -162,6 +162,7 @@ section { padding: 72px 0; }
 .buy .name { font-size: 15px; }
 .buy .price { font: 300 56px/1 "Geist", sans-serif; letter-spacing: -0.03em; margin-top: 22px; }
 .buy .price.soon { font-size: 30px; line-height: 1.2; }
+.buy .launch { margin-top: 12px; }
 .buy ul { list-style: none; padding: 0; margin: 26px 0 30px; text-align: left; display: grid; gap: 10px; }
 .buy li { display: flex; gap: 12px; font-size: 16px; }
 .buy li::before { content: ""; flex: none; width: 18px; height: 18px; margin-top: 4px; border-radius: 50%; background: var(--aurora); -webkit-mask: radial-gradient(circle, #000 34%, transparent 36%); mask: radial-gradient(circle, #000 34%, transparent 36%); }

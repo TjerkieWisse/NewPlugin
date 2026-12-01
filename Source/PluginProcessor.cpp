@@ -177,9 +177,13 @@ public:
 
         stage.store ((int) KitState::Stage::analysing);
         output->analysisSampleRate = DrumSeparator::modelSampleRate;
+        // A hit with nothing else in it is cut from the drum stem, or from the song where it's only
+        // drums, which keep the highs the split takes away.
+        const auto song = DrumSeparator::toModelRate (joined, reader->sampleRate);
         output->result = DrumAnalyzer::extract (parts, DrumSeparator::modelSampleRate,
                                                 [this] (float p) { progress.store (splitEnd + (1.0f - splitEnd) * p); },
-                                                cancel, sections.joinedRanges (DrumSeparator::modelSampleRate));
+                                                cancel, sections.joinedRanges (DrumSeparator::modelSampleRate),
+                                                { &drums, &song });
         for (auto& hit : output->result.hits)
             hit.position = sections.toSong (hit.position, DrumSeparator::modelSampleRate);
         output->ok = ! threadShouldExit();

@@ -44,6 +44,12 @@ struct DrumSample
     double sampleRate = 44100.0;
     int hitsStacked = 1; // how many hits of the song sound like this one
     std::vector<int> sourceHits; // indices into AnalysisResult::hits of every hit that sounds like this one
+
+    // Where it was cut from: its split part, or (when no other drum sounds with it) the drum stem,
+    // or the song itself where that's only drums.
+    enum class Origin { part, drums, song };
+    Origin origin = Origin::part;
+    int cleanLength = 0; // how many samples (from the start) came from there, before the part takes over
 };
 
 // A detected hit in the song (used for the waveform markers).
@@ -61,6 +67,14 @@ struct AnalysisResult
     std::array<std::vector<DrumSample>, numDrumClasses> kit;
 };
 
+// The earlier stages of the same audio, sample-aligned with the parts and at their rate: the drum
+// stem the parts were split from, and the song (the joined sections) it was taken from.
+struct KitSources
+{
+    const juce::AudioBuffer<float>* drums = nullptr;
+    const juce::AudioBuffer<float>* song = nullptr;
+};
+
 // Builds the kit from the five parts of the AI drum split (kick, snare, toms, hi-hat, cymbals):
 // every pad comes from its own part and nothing else, the cymbals pad from the hi-hat and cymbals parts;
 // the toms part isn't used.
@@ -71,16 +85,27 @@ struct AnalysisResult
 //      and little sound from the previous hit underneath it
 //   4. cut it out as it is, with only a 2 ms fade-in and a 5 ms fade-out so it doesn't click
 // No averaging, no filters, no generated tails and no level change.
+//
+// The split takes some of a sound's highs away even where nothing else plays (it hands them to
+// the cymbals). So with the earlier stages given (Sources), a hit during which no other part
+// sounds is cut from the drum stem instead, which still has them, or from the song itself where
+// that holds nothing but the drums (a drum loop). Such clean hits are also preferred when picking.
 class DrumAnalyzer
 {
 public:
     // parts: numSplitParts stereo buffers, indexed by SplitPart. progress receives values 0..1;
     // shouldCancel is polled regularly. With regions (the song sections joined into the parts, see
     // SongSections), only hits inside them count, and no sound runs past its region's end.
+    using Sources = KitSources;
+
     static AnalysisResult extract (const std::vector<juce::AudioBuffer<float>>& parts, double sampleRate,
                                    const std::function<void (float)>& progress = {},
                                    const std::function<bool()>& shouldCancel = {},
-                                   const std::vector<juce::Range<int>>& regions = {});
+                                   const std::vector<juce::Range<int>>& regions = {},
+                                   Sources sources = {});
+
+    // A hit counts as clean (nothing else in it) when everything else is this far below it.
+    static constexpr float cleanBelowDb = -30.0f;
 
     // Per part: the cymbals pad, fed by two parts, can hold twice as many.
     static constexpr int maxVariationsPerPart = 8;

@@ -4,10 +4,14 @@
 //            builds five synthetic drum parts (kick, snare, toms, hi-hat, cymbals), extracts the kit and
 //            checks that every pad gets its own drum, cut out unchanged; writes the kit when a folder is given
 //        KitnapAnalyzerTest --write-mix beat.wav [seconds]  writes a synthetic beat with bass and chords
+//        KitnapAnalyzerTest --write-drums loop.wav          writes the synthetic beat's drums alone (a drum loop),
+//                                                           with its kick and snare sounds next to it (truth-*.wav)
 //        KitnapAnalyzerTest --separate song.mp3 drums.wav   writes the AI-separated drum stem
 //        KitnapAnalyzerTest --split drums.wav folder        writes the five parts of a drum stem (kick.wav, ...)
 //        KitnapAnalyzerTest --file-ai song.mp3 [out]        the plugin's pipeline: pick sections, separate, split, extract
-//                                                           (out also gets the sections' drum stem and parts)
+//                                                           (out also gets the sections' drum stem and parts;
+//                                                           KITNAP_CUT_FROM_PARTS=1 cuts every sound from its part,
+//                                                           as KITNAP did before clean hits came from the drum stem)
 //        KitnapAnalyzerTest --file-ai-full song.mp3 [out]   the same on the whole song
 //        KitnapAnalyzerTest --sections song.mp3             lists the sections the AI would process
 //        KitnapAnalyzerTest --file-parts folder [out]       the last step only, from the parts --split wrote
@@ -238,7 +242,11 @@ void printKit (const AnalysisResult& result)
         std::cout << "  " << drumClassName ((DrumClass) c) << ": " << hits[(size_t) c] << " hits, "
                   << result.kit[(size_t) c].size() << " sound(s)";
         for (auto& s : result.kit[(size_t) c])
-            std::cout << " [" << s.hitsStacked << "x, " << juce::roundToInt (1000.0 * s.audio.getNumSamples() / s.sampleRate) << " ms]";
+            std::cout << " [" << s.hitsStacked << "x, " << juce::roundToInt (1000.0 * s.audio.getNumSamples() / s.sampleRate) << " ms"
+                      << (s.origin == DrumSample::Origin::part ? juce::String()
+                          : ", first " + juce::String (juce::roundToInt (1000.0 * s.cleanLength / s.sampleRate)) + " ms from the "
+                              + (s.origin == DrumSample::Origin::song ? "song" : "drum stem"))
+                      << "]";
         std::cout << "\n";
     }
 }
@@ -357,8 +365,13 @@ int extractWithAI (const juce::File& in, const juce::File& out, bool wholeSong)
     const auto parts = split (drums);
     if (parts.empty())
         return 1;
+    // As the plugin does: clean hits come from the drum stem, or from the song where it's only drums.
+    const auto song = DrumSeparator::toModelRate (sections.join (audio), rate);
+    DrumAnalyzer::Sources sources { &drums, &song };
+    if (juce::SystemStats::getEnvironmentVariable ("KITNAP_CUT_FROM_PARTS", {}).isNotEmpty())
+        sources = {};
     auto result = DrumAnalyzer::extract (parts, DrumSeparator::modelSampleRate, {}, {},
-                                         sections.joinedRanges (DrumSeparator::modelSampleRate));
+                                         sections.joinedRanges (DrumSeparator::modelSampleRate), sources);
     for (auto& hit : result.hits)
         hit.position = sections.toSong (hit.position, DrumSeparator::modelSampleRate);
     std::cout << "Total " << juce::roundToInt ((juce::Time::getMillisecondCounterHiRes() - started) / 1000.0) << " s, "
@@ -482,6 +495,20 @@ int writeMix (const juce::File& file, double seconds)
     if (seconds > 0.0)
         mix.resize (std::min (mix.size(), (size_t) (seconds * sr)));
     writeWav (toStereo (mix), sr, file);
+    return 0;
+}
+
+// --write-drums loop.wav: the synthetic beat's drums alone, and the true kick and snare sounds.
+int writeDrums (const juce::File& file)
+{
+    const auto drums = makeMix (false), withDrums = makeMix (true);
+    std::vector<float> loop (withDrums.size());
+    for (size_t i = 0; i < loop.size(); ++i)
+        loop[i] = withDrums[i] - drums[i]; // the mix without its bass and chords
+    writeWav (toStereo (loop), sr, file);
+    writeWav (toStereo (makeKick()), sr, file.getSiblingFile ("truth-kick.wav"));
+    writeWav (toStereo (makeShortKick()), sr, file.getSiblingFile ("truth-short-kick.wav"));
+    writeWav (toStereo (makeSnare()), sr, file.getSiblingFile ("truth-snare.wav"));
     return 0;
 }
 
@@ -661,6 +688,7 @@ int main (int argc, char** argv)
 {
     const juce::String mode = argc >= 2 ? argv[1] : "";
     if (mode == "--write-mix" && argc >= 3)  return writeMix (arg (argv[2]), argc >= 4 ? juce::String (argv[3]).getDoubleValue() : 0.0);
+    if (mode == "--write-drums" && argc >= 3) return writeDrums (arg (argv[2]));
     if (mode == "--separate" && argc >= 4)   return separateFile (arg (argv[2]), arg (argv[3]));
     if (mode == "--split" && argc >= 4)      return splitFile (arg (argv[2]), arg (argv[3]));
     if (mode == "--file-ai" && argc >= 3)    return extractWithAI (arg (argv[2]), argc >= 4 ? arg (argv[3]) : juce::File(), false);

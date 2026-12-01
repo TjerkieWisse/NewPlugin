@@ -4,7 +4,7 @@
 
 ![KITNAP](docs/screenshot.png)
 
-Drop a song into KITNAP and two AI models take the drums apart: the first pulls the drums out of the mix, the second splits them into kick, snare, toms, hi-hat and cymbals. Those become three pads (kick, snare, and the hi-hats and cymbals together; the toms are left out), with single hits cut straight out of their part, exactly as they sound in the record. Play the kit with MIDI, flip through variations, drag any sound straight into your DAW, or export the whole kit as WAVs.
+Drop a song into KITNAP and two AI models take the drums apart: the first pulls the drums out of the mix, the second splits them into kick, snare, toms, hi-hat and cymbals. Those become three pads (kick, snare, and the hi-hats and cymbals together; the toms are left out), with single hits cut straight out of the record: from their part, or, where no other drum plays, from the drum stem or the song itself, which keep the highs the split loses. Play the kit with MIDI, flip through variations, drag any sound straight into your DAW, or export the whole kit as WAVs.
 
 Runs as VST3 (any DAW), AU (Logic, GarageBand) and as a standalone app.
 
@@ -30,7 +30,7 @@ The whole kit (every variation, the hit map and the waveform) is saved inside yo
 
 ## How it works
 
-KITNAP only uses what the two models give it. Nothing is classified, filtered, averaged or generated afterwards.
+KITNAP only uses what the two models give it, and the song itself. Nothing is classified, filtered, averaged or generated afterwards.
 
 0. **Pick the sections with drums.** A kit needs one clean hit of each sound, and drum sounds repeat, so the AI doesn't have to hear the whole song. A quick scan (no AI) measures how many sudden attacks every stretch of the song has; the song is divided into five parts, and from each the 12 seconds with the most drum hits are taken (a part far quieter in hits than the busiest, like an intro without drums, is skipped). That's at most a minute of audio, joined with half a second of silence between the sections, so a 4-minute song takes about a quarter of the time. The editor doesn't show which sections were picked: its scanner sweeps evenly through the whole song. Songs under 75 seconds are used whole.
 
@@ -39,6 +39,10 @@ KITNAP only uses what the two models give it. Nothing is classified, filtered, a
 3. **Find the hits in each part.** Spectral-flux onset detection, then each hit is pinned to where its attack rises most above what was sounding just before. Whatever the split leaves of other drums in a part is far quieter than the part's own hits, so only hits within 30 dB of the part's loud ones count (and a part that is more than 35 dB below the loudest one, like the cymbals part of a song without cymbals, stays empty).
 4. **Group the hits that sound alike.** Every hit gets a fingerprint: its level in 24 frequency bands over its first 80 ms, minus whatever was still ringing from before it, relative to its own loudest band. Hits are grouped step by step, always merging the two groups that are closest on average, until the closest two are clearly further apart than hits of the same drum usually are in that part (a programmed sample barely changes, a live drummer does). So in a song whose beat switches (Sicko Mode), each beat's kick and snare stays its own sound. Each group is a variation on the pad, the most frequent first. A sound that occurs only once (or in under 2% of the part's hits) is left out.
 5. **Pick the cleanest hit and cut it out.** Per group, among the loud hits, the one with the most room to ring out before the part's next hit and the least of the previous hit underneath it, unless it dies away unlike the group's hits typically do: a roll or flam (a snare played three times in quick succession, say) stays loud and looks like a hit with plenty of room, so a hit that dies away like the typical one wins over it. It's cut straight out of the part, from 2 ms before the hit to where it has died away (45 dB down) or the next hit starts, with only a 2 ms fade-in and a 5 ms fade-out so it doesn't click. No level change. If its last 50 ms swell up again, that's the next hit's lead-in (the models smear every hit back in time by up to 46 ms), so it ends where it was quietest instead.
+6. **Clean attacks from an earlier stage.** The split dulls a sound's highs even where nothing else plays (it hands part of a kick's click to the cymbals). So where no other part has a hit sounding (a hat over a kick is far quieter than the kick, but it's all you hear in the highs) and the other parts are 20 dB under it, the start of the sound is taken from an earlier stage, sample-aligned, and cross-faded into the part over 5 ms where the next other hit comes in:
+   - from the **song itself** where that's nothing but drums there (what isn't in the drum stem is 30 dB under it): a drum loop's hits come out exactly as they are;
+   - otherwise from the **drum stem**, for the first 60 ms only (the attack, where the highs are; its tail carries more of the song's music than the part does).
+   Hits with such a clean attack are also preferred when picking. On a test loop (a kick with a beater click, hats in between) the kick lost 16 to 26 dB above 6 kHz before and comes out identical now; with bass and chords under it, its attack keeps all its highs.
 
 ### What to expect
 

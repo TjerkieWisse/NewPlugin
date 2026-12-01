@@ -700,6 +700,13 @@ juce::String DrumSeparator::unavailableReason()
    #endif
 }
 
+juce::AudioBuffer<float> DrumSeparator::toModelRate (const juce::AudioBuffer<float>& audio, double sampleRate)
+{
+    if (audio.getNumSamples() == 0 || audio.getNumChannels() == 0 || sampleRate <= 0.0)
+        return {};
+    return resample (audio, sampleRate, modelSampleRate, 2);
+}
+
 juce::AudioBuffer<float> DrumSeparator::separate (const juce::AudioBuffer<float>& source, double sampleRate,
                                                   const std::function<void (float)>& progress,
                                                   const std::function<bool()>& shouldCancel,

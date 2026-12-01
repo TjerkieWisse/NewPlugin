@@ -495,18 +495,105 @@ std::vector<std::vector<size_t>> groupHits (const std::vector<Hit>& hits)
 AnalysisResult DrumAnalyzer::extract (const std::vector<juce::AudioBuffer<float>>& parts, double sr,
                                       const std::function<void (float)>& progress,
                                       const std::function<bool()>& shouldCancel,
-                                      const std::vector<juce::Range<int>>& regions)
+                                      const std::vector<juce::Range<int>>& regions,
+                                      Sources sources)
 {
     AnalysisResult result;
     if ((int) parts.size() != numSplitParts || sr <= 0.0)
         return result;
 
-    const int preroll = (int) (0.002 * sr), fadeOut = (int) (0.005 * sr);
-    Fingerprinter fingerprinter (sr);
+    // The earlier stages only count when they line up with the parts.
+    const int partLength = parts.front().getNumSamples();
+    auto fits = [partLength] (const juce::AudioBuffer<float>* b)
+    {
+        return b != nullptr && b->getNumSamples() == partLength && b->getNumChannels() > 0;
+    };
+    if (! fits (sources.drums))
+        sources = {};
+    if (! fits (sources.song))
+        sources.song = nullptr;
+
+    // Power in [start, start + length), all channels.
+    auto energy = [] (const juce::AudioBuffer<float>& b, int start, int length)
+    {
+        double sum = 0.0;
+        for (int ch = 0; ch < b.getNumChannels(); ++ch)
+        {
+            const float* s = b.getReadPointer (ch, start);
+            for (int i = 0; i < length; ++i)
+                sum += (double) s[i] * s[i];
+        }
+        return sum;
+    };
+    const double cleanRatio = std::pow (10.0, cleanBelowDb / 10.0);
+
+    // Every part's hits first, the toms' too: a sound only counts as clean when no other part has a
+    // hit sounding with it.
     float loudestPart = 0.0f;
     for (auto& part : parts)
         for (int ch = 0; ch < part.getNumChannels(); ++ch)
             loudestPart = std::max (loudestPart, part.getMagnitude (ch, 0, part.getNumSamples()));
+    std::vector<std::vector<float>> monos ((size_t) numSplitParts);
+    std::vector<std::vector<Hit>> partHits ((size_t) numSplitParts);
+    for (int c = 0; c < numSplitParts; ++c)
+    {
+        if (shouldCancel && shouldCancel())
+            return {};
+        const auto& part = parts[(size_t) c];
+        if (part.getNumSamples() == 0 || part.getNumChannels() == 0)
+            continue;
+        monos[(size_t) c] = toMono (part);
+        partHits[(size_t) c] = findHits (monos[(size_t) c], sr, (SplitPart) c, loudestPart, regions);
+    }
+
+    // How much of part c's sound from `start` on has nothing else with it: up to where another
+    // part's next hit comes in (a hat over a kick is far quieter than the kick, but it's all you hear
+    // in the highs), and 0 when one is still sounding at the start, or when the other parts hold
+    // more than a trace there anyway.
+    auto cleanLength = [&] (int c, int start, int length)
+    {
+        if (sources.drums == nullptr || length <= 0 || start < 0 || start + length > partLength)
+            return 0;
+        int clean = length;
+        for (int o = 0; o < numSplitParts; ++o)
+            if (o != c)
+                for (auto& h : partHits[(size_t) o])
+                    if (h.onset < start + clean && h.end > start)
+                        clean = std::max (0, h.onset - start);
+        if (clean == 0)
+            return 0;
+        const double own = energy (parts[(size_t) c], start, clean);
+        double others = 0.0;
+        for (int o = 0; o < numSplitParts; ++o)
+            if (o != c)
+                others += energy (parts[(size_t) o], start, clean);
+        return own > 0.0 && others < own * 0.01 ? clean : 0; // the rest 20 dB under it
+    };
+    // The attack is where the split loses the highs; a clean stretch shorter than this isn't used.
+    // From the drum stem only the attack is taken: its tail carries more of the song's music than the
+    // part does. The song itself (where it's only drums) is used for the whole clean stretch.
+    const int minClean = (int) (0.03 * sr), stemAttack = (int) (0.06 * sr);
+    // Whether the song holds nothing but the drums in this window: what isn't drums is
+    // cleanBelowDb under them.
+    auto onlyDrumsIn = [&] (int start, int length)
+    {
+        if (sources.song == nullptr)
+            return false;
+        const auto& song = *sources.song;
+        const auto& drums = *sources.drums;
+        double rest = 0.0;
+        for (int ch = 0; ch < song.getNumChannels(); ++ch)
+        {
+            const float* s = song.getReadPointer (ch, start);
+            const float* d = drums.getReadPointer (std::min (ch, drums.getNumChannels() - 1), start);
+            for (int i = 0; i < length; ++i)
+                rest += (double) (s[i] - d[i]) * (s[i] - d[i]);
+        }
+        return rest < energy (drums, start, length) * cleanRatio;
+    };
+
+    const int preroll = (int) (0.002 * sr), fadeOut = (int) (0.005 * sr);
+    Fingerprinter fingerprinter (sr);
 
     for (int c = 0; c < numSplitParts; ++c)
     {
@@ -518,8 +605,8 @@ AnalysisResult DrumAnalyzer::extract (const std::vector<juce::AudioBuffer<float>
         if (padForPart (splitPart) < 0 || part.getNumSamples() == 0 || part.getNumChannels() == 0)
             continue;
         const auto drumClass = (DrumClass) padForPart (splitPart);
-        const auto x = toMono (part);
-        auto hits = findHits (x, sr, splitPart, loudestPart, regions);
+        const auto& x = monos[(size_t) c];
+        auto hits = partHits[(size_t) c];
         for (auto& h : hits)
             h.print = fingerprinter.make (x, h.onset, h.end - h.onset);
 
@@ -582,7 +669,11 @@ AnalysisResult DrumAnalyzer::extract (const std::vector<juce::AudioBuffer<float>
                 float off = 0.0f;                         // how far it dies away unlike the others, in dB
                 for (size_t step = 0; step < decays[i].size(); ++step)
                     off += std::abs (decays[i][step] - typicalDecay[step]) / (float) decays[i].size();
-                const float score = room - 2.0f * h.before - off / 10.0f;
+                // A hit with a clean attack can be cut from the drum stem, with all its highs: worth
+                // some room.
+                const int from = std::max (0, h.onset - preroll);
+                const float clean = cleanLength (c, from, h.end - from) >= minClean ? 0.5f : 0.0f;
+                const float score = room - 2.0f * h.before - off / 10.0f + clean;
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -602,6 +693,31 @@ AnalysisResult DrumAnalyzer::extract (const std::vector<juce::AudioBuffer<float>
             sample.audio.setSize (part.getNumChannels(), length);
             for (int ch = 0; ch < part.getNumChannels(); ++ch)
                 sample.audio.copyFrom (ch, 0, part, ch, start, length);
+
+            // Its clean stretch (at least the attack) from the drum stem, or the song where that's only
+            // drums, then crossfaded into the part: they're the same audio, sample-aligned.
+            if (int clean = cleanLength (c, start, length); clean >= minClean)
+            {
+                const bool song = onlyDrumsIn (start, clean);
+                if (! song)
+                    clean = std::min (clean, (h.onset - start) + stemAttack);
+                const auto& source = song ? *sources.song : *sources.drums;
+                sample.origin = song ? DrumSample::Origin::song : DrumSample::Origin::drums;
+                const int fade = std::min (fadeOut, clean / 4);
+                const int solid = clean < length ? clean - fade : length;
+                for (int ch = 0; ch < sample.audio.getNumChannels(); ++ch)
+                {
+                    const float* from = source.getReadPointer (std::min (ch, source.getNumChannels() - 1), start);
+                    float* to = sample.audio.getWritePointer (ch);
+                    std::copy (from, from + solid, to);
+                    for (int i = 0; i < fade && solid + i < length; ++i)
+                    {
+                        const float a = (float) (i + 1) / (float) (fade + 1);
+                        to[solid + i] = (1.0f - a) * from[solid + i] + a * to[solid + i];
+                    }
+                }
+                sample.cleanLength = clean;
+            }
             const int fadeIn = h.onset - start;
             if (fadeIn > 0)
                 sample.audio.applyGainRamp (0, fadeIn, 0.0f, 1.0f);

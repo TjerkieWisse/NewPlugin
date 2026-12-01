@@ -51,6 +51,10 @@ public:
         const void* api = nullptr;
     };
 
+    // The audio at modelSampleRate (stereo), resampled the same way separate() does: sample-aligned
+    // with its output.
+    static juce::AudioBuffer<float> toModelRate (const juce::AudioBuffer<float>& audio, double sampleRate);
+
     // Returns the drum stem at modelSampleRate (stereo), or an empty buffer on failure or cancel.
     // progress receives 0..1. Runs on the calling thread and takes a few minutes for a full song.
     static juce::AudioBuffer<float> separate (const juce::AudioBuffer<float>& source, double sampleRate,

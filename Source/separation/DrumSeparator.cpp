@@ -3,6 +3,8 @@
 
 #if KITNAP_HAS_ONNX
  #include <onnxruntime_c_api.h>
+ #include "ModelCipher.h"
+ #include "ModelKey.h"
 #endif
 #if JUCE_MAC
  #include <sys/sysctl.h>
@@ -15,11 +17,11 @@ namespace
 // The two models: the drum stem out of a full mix, and the drum stem into its parts.
 struct ModelSpec
 {
-    const char* fileName;
+    const char* name;
     int fftOrder, hop;
 };
-const ModelSpec drumsModel { "kitnap_drums_4stem.onnx", 11, 441 }; // ZFTurbo's 4-stem BS-RoFormer, drums only
-const ModelSpec splitModel { "kitnap_drumsep5.onnx", 11, 512 }; // KITNAP drum split (MDX23C)
+const ModelSpec drumsModel { "kitnap_drums_4stem", 11, 441 }; // ZFTurbo's 4-stem BS-RoFormer, drums only
+const ModelSpec splitModel { "kitnap_drumsep5", 11, 512 }; // KITNAP drum split (MDX23C)
 
 juce::Array<juce::File> searchFolders()
 {
@@ -46,7 +48,14 @@ juce::File findFile (const juce::String& pattern)
     return {};
 }
 
-juce::File findModel (const ModelSpec& spec) { return findFile (spec.fileName); }
+// The encrypted model the installers ship (.kitnap, see ModelCipher.h), or else a plain ONNX file (a
+// self-built or newly trained model).
+juce::File findModel (const ModelSpec& spec)
+{
+    if (auto packed = findFile (juce::String (spec.name) + ".kitnap"); packed.existsAsFile())
+        return packed;
+    return findFile (juce::String (spec.name) + ".onnx");
+}
 
 // Where the last model ran (for the tests and diagnostics).
 juce::SpinLock backendLock;
@@ -331,12 +340,40 @@ struct Session
         }
        #endif
 
-       #if JUCE_WINDOWS
-        const auto path = model.getFullPathName().toWideCharPointer();
-       #else
-        const auto path = model.getFullPathName().toRawUTF8();
-       #endif
-        if (failed (api, api->CreateSession (env, path, options, &session), error)) return false;
+        if (model.hasFileExtension ("kitnap"))
+        {
+            // Decrypted in memory only; the copy is wiped once ONNX Runtime has read it.
+            juce::MemoryBlock data;
+            if (! model.loadFileAsData (data))
+            {
+                error = "Can't read " + model.getFileName();
+                return false;
+            }
+            unsigned char key[32];
+            modelkey::get (key);
+            size_t size = 0;
+            const bool opened = modelcipher::decrypt ((uint8_t*) data.getData(), data.getSize(), key, size);
+            std::fill (std::begin (key), std::end (key), (unsigned char) 0);
+            if (! opened)
+            {
+                error = "The AI model files don't belong to this version of KITNAP: install KITNAP again, with its AI models";
+                return false;
+            }
+            const bool created = ! failed (api, api->CreateSessionFromArray (env, (const char*) data.getData() + modelcipher::headerSize,
+                                                                            size, options, &session), error);
+            data.fillWith (0);
+            if (! created)
+                return false;
+        }
+        else
+        {
+           #if JUCE_WINDOWS
+            const auto path = model.getFullPathName().toWideCharPointer();
+           #else
+            const auto path = model.getFullPathName().toRawUTF8();
+           #endif
+            if (failed (api, api->CreateSession (env, path, options, &session), error)) return false;
+        }
         if (failed (api, api->GetAllocatorWithDefaultOptions (&allocator), error)) return false;
         if (failed (api, api->SessionGetInputName (session, 0, allocator, &inputName), error)) return false;
         if (failed (api, api->SessionGetOutputName (session, 0, allocator, &outputName), error)) return false;

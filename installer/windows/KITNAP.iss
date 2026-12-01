@@ -49,8 +49,9 @@ Source: "{#Artefacts}\VST3\KITNAP.vst3\*"; DestDir: "{commoncf64}\VST3\KITNAP.vs
 Source: "{#Artefacts}\Standalone\*"; DestDir: "{app}"; Excludes: "onnxruntime*.dll"; Components: standalone; Flags: ignoreversion recursesubdirs createallsubdirs
 ; The AI runtime and models are shared by the plugin and the app, so they're installed once.
 Source: "{#Artefacts}\Standalone\Resources\onnxruntime.dll"; DestDir: "{commonappdata}\KITNAP"; Components: ai; Flags: ignoreversion
-Source: "{#AIFiles}\kitnap_drums_4stem.onnx"; DestDir: "{commonappdata}\KITNAP"; Components: ai; Flags: ignoreversion nocompression
-Source: "{#AIFiles}\kitnap_drumsep5.onnx"; DestDir: "{commonappdata}\KITNAP"; Components: ai; Flags: ignoreversion nocompression
+; The models are encrypted (.kitnap, made while building): they only open in KITNAP.
+Source: "{#AIFiles}\kitnap_drums_4stem.kitnap"; DestDir: "{commonappdata}\KITNAP"; Components: ai; Flags: ignoreversion nocompression
+Source: "{#AIFiles}\kitnap_drumsep5.kitnap"; DestDir: "{commonappdata}\KITNAP"; Components: ai; Flags: ignoreversion nocompression
 Source: "{#AIFiles}\KITNAP-Credits.txt"; DestDir: "{commonappdata}\KITNAP"; Components: ai; Flags: ignoreversion
 Source: "{#AIFiles}\ONNXRuntime-ThirdPartyNotices.txt"; DestDir: "{commonappdata}\KITNAP"; Components: ai; Flags: ignoreversion
 Source: "{#AIFiles}\KITNAP-Credits.txt"; DestDir: "{app}"; Components: standalone; Flags: ignoreversion
@@ -60,6 +61,9 @@ Source: "{#AIFiles}\KITNAP-Credits.txt"; DestDir: "{app}"; Components: standalon
 Type: files; Name: "{commonappdata}\KITNAP\kitnap_drums.onnx"
 Type: files; Name: "{commonappdata}\KITNAP\kitnap_drumsep.onnx"
 Type: files; Name: "{commonappdata}\KITNAP\kitnap_drums_sw.onnx"
+; The same models unencrypted, as test versions installed them.
+Type: files; Name: "{commonappdata}\KITNAP\kitnap_drums_4stem.onnx"
+Type: files; Name: "{commonappdata}\KITNAP\kitnap_drumsep5.onnx"
 Type: files; Name: "{commoncf64}\VST3\KITNAP.vst3\Contents\Resources\kitnap_drums.onnx"
 Type: files; Name: "{app}\Resources\kitnap_drums.onnx"
 ; The runtime older versions put inside the plugin and the app: it would be found before the

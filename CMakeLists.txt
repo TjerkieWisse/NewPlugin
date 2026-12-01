@@ -185,7 +185,7 @@ if(KITNAP_BUILD_TESTS)
         Source/analysis/DrumAnalyzer.cpp
         Source/analysis/SongSections.cpp
         Source/separation/DrumSeparator.cpp)
-    target_include_directories(KitnapAnalyzerTest PRIVATE Source)
+    target_include_directories(KitnapAnalyzerTest PRIVATE Source "${CMAKE_BINARY_DIR}/generated")
     target_compile_definitions(KitnapAnalyzerTest PRIVATE ${KITNAP_DEFINITIONS})
     kitnap_use_ai(KitnapAnalyzerTest "$<TARGET_FILE_DIR:KitnapAnalyzerTest>/Resources" WITH_MODELS)
     target_link_libraries(KitnapAnalyzerTest

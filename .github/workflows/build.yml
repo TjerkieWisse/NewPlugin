@@ -73,7 +73,12 @@ jobs:
           test -f build/kitnap-ai/ONNXRuntime-ThirdPartyNotices.txt
 
       - name: Build
-        run: cmake --build build --config Release --parallel 4
+        shell: bash
+        run: |
+          cmake --build build --config Release --parallel 4
+          # The installers ship the models encrypted.
+          test -f build/kitnap-ai/kitnap_drums_4stem.kitnap
+          test -f build/kitnap-ai/kitnap_drumsep5.kitnap
 
       - name: Kit extraction test
         shell: bash
@@ -128,7 +133,7 @@ jobs:
           # The runtime goes in once; install.sh puts it next to the models.
           cp build/KITNAP_artefacts/Release/Standalone/Resources/libonnxruntime.so.* "$staging/"
           find "$staging/VST3" "$staging/LV2" "$staging/Standalone" -name 'libonnxruntime.so.*' -delete
-          cp installer/linux/install.sh build/kitnap-ai/kitnap_drums_4stem.onnx build/kitnap-ai/kitnap_drumsep5.onnx "$staging/"
+          cp installer/linux/install.sh build/kitnap-ai/kitnap_drums_4stem.kitnap build/kitnap-ai/kitnap_drumsep5.kitnap "$staging/"
           cp build/kitnap-ai/KITNAP-Credits.txt build/kitnap-ai/ONNXRuntime-ThirdPartyNotices.txt "$staging/"
           tar czf "build/installer/$staging.tar.gz" "$staging"
 

@@ -194,6 +194,44 @@ endif()
 # installers put them in a shared folder once (see DrumSeparator.h).
 find_package(Python3 COMPONENTS Interpreter)
 
+# The models ship encrypted with a random key of this build (see Source/separation/ModelCipher.h).
+# It's kept in the build folder, never in the repository, and built into the plugin as ModelKey.h:
+# two random halves whose XOR is the key.
+set(_kitnap_key_file "${CMAKE_BINARY_DIR}/generated/model-key.txt")
+if(NOT EXISTS "${_kitnap_key_file}")
+    set(_key "")
+    if(Python3_FOUND)
+        execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import secrets; print(secrets.token_hex(64))"
+                        OUTPUT_VARIABLE _key OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    endif()
+    string(LENGTH "${_key}" _key_length)
+    if(NOT _key MATCHES "^[0-9a-f]+$" OR NOT _key_length EQUAL 128)
+        message(WARNING "KITNAP: no Python for a strong random model key, so CMake's own random numbers are "
+                        "used: fine for trying things out, not for a build to sell")
+        string(RANDOM LENGTH 128 ALPHABET 0123456789abcdef _key)
+    endif()
+    file(WRITE "${_kitnap_key_file}" "${_key}")
+endif()
+file(READ "${_kitnap_key_file}" _key)
+string(SUBSTRING "${_key}" 0 64 _key_a)
+string(SUBSTRING "${_key}" 64 64 _key_b)
+string(REGEX REPLACE "(..)" "0x\\1, " _key_a "${_key_a}")
+string(REGEX REPLACE "(..)" "0x\\1, " _key_b "${_key_b}")
+set(KITNAP_MODEL_KEY_HEADER "${CMAKE_BINARY_DIR}/generated/ModelKey.h")
+file(CONFIGURE OUTPUT "${KITNAP_MODEL_KEY_HEADER}" CONTENT "#pragma once
+// Made by cmake/KitnapAI.cmake from this build's model key. Never commit it.
+namespace kitnap::modelkey
+{
+inline void get (unsigned char key[32])
+{
+    static const volatile unsigned char a[32] = { ${_key_a} };
+    static const volatile unsigned char b[32] = { ${_key_b} };
+    for (int i = 0; i < 32; ++i)
+        key[i] = (unsigned char) (a[i] ^ b[i]);
+}
+} // namespace kitnap::modelkey
+")
+
 # _kitnap_convert(<output> <script> <inputs...>): runs tools/<script> <inputs...> <output>.
 function(_kitnap_convert output script)
     if(NOT Python3_FOUND)
@@ -270,22 +308,49 @@ if(EXISTS "${KITNAP_SPLIT_MODEL_FILE}")
     set(KITNAP_SPLIT_AVAILABLE TRUE)
 endif()
 
+# The models encrypted for shipping (.kitnap), next to the plain ones, while building.
+add_executable(KitnapModelPack "${CMAKE_CURRENT_SOURCE_DIR}/tools/kitnap_pack.cpp")
+target_include_directories(KitnapModelPack PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Source" "${CMAKE_BINARY_DIR}/generated")
+target_compile_features(KitnapModelPack PRIVATE cxx_std_17)
+set(KITNAP_PACKED_MODEL_FILE "${_ai_dir}/kitnap_drums_4stem.kitnap")
+set(KITNAP_PACKED_SPLIT_MODEL_FILE "${_ai_dir}/kitnap_drumsep5.kitnap")
+set(_packed)
+foreach(_pair IN ITEMS "MODEL_FILE;PACKED_MODEL_FILE;SEPARATION_AVAILABLE" "SPLIT_MODEL_FILE;PACKED_SPLIT_MODEL_FILE;SPLIT_AVAILABLE")
+    list(GET _pair 0 _plain)
+    list(GET _pair 1 _encrypted)
+    list(GET _pair 2 _available)
+    if(KITNAP_${_available})
+        get_filename_component(_name "${KITNAP_${_encrypted}}" NAME)
+        add_custom_command(OUTPUT "${KITNAP_${_encrypted}}"
+            COMMAND KitnapModelPack "${KITNAP_${_plain}}" "${KITNAP_${_encrypted}}"
+            DEPENDS "${KITNAP_${_plain}}" KitnapModelPack "${KITNAP_MODEL_KEY_HEADER}"
+            COMMENT "Encrypting ${_name}"
+            VERBATIM)
+        list(APPEND _packed "${KITNAP_${_encrypted}}")
+    endif()
+endforeach()
+add_custom_target(KitnapModels ALL DEPENDS ${_packed})
+
 # Copies the runtime into `destination` (a generator expression is fine) after `target` builds.
-# With WITH_MODELS, the models are copied too (for the tests; plugins find them in the shared folder).
+# With WITH_MODELS, the encrypted models are copied too (for the tests; plugins find them in the
+# shared folder).
 function(kitnap_bundle_ai target destination)
     cmake_parse_arguments(_bundle "WITH_MODELS" "" "" ${ARGN})
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory "${destination}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${KITNAP_ORT_LIBRARY}" "${destination}/"
         VERBATIM)
+    if(_bundle_WITH_MODELS)
+        add_dependencies(${target} KitnapModels)
+    endif()
     if(_bundle_WITH_MODELS AND KITNAP_SEPARATION_AVAILABLE)
         add_custom_command(TARGET ${target} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${KITNAP_MODEL_FILE}" "${destination}/"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${KITNAP_PACKED_MODEL_FILE}" "${destination}/"
             VERBATIM)
     endif()
     if(_bundle_WITH_MODELS AND KITNAP_SPLIT_AVAILABLE)
         add_custom_command(TARGET ${target} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${KITNAP_SPLIT_MODEL_FILE}" "${destination}/"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${KITNAP_PACKED_SPLIT_MODEL_FILE}" "${destination}/"
             VERBATIM)
     endif()
     if(APPLE)

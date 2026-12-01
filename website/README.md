@@ -10,10 +10,17 @@ root), connected to this repository with Workers Builds: Worker name `fortyvolts
 empty, deploy command `npx wrangler deploy`, custom domain fortyvolts.com. Every push to the branch
 updates the site.
 
+`try.html` is the free trial page (3 kits with a trial key from Polar; see the main README). The
+"Hear it" section plays demos from `demos/demos.json`: make one from a song you may publish with
+`tools/make_web_demo.sh <song> <id> "<title>" ["<credit>"] [start] [seconds]` (it runs the plugin's
+pipeline and writes `demos/<id>/`). The test beat in there is a placeholder.
+
 **Before launch:**
 - Each `href="#buy"` with class `buy-link` gets the live Polar checkout link, and the price card's
   "launching soon" line and "Tell me when it launches" button become a Buy button (€49 / $49).
 - `thanks.html`: the installers' download links (`#download-mac`, `#download-windows`) and the live customer portal (`#account`).
+- `try.html`: the KITNAP Trial product's checkout link (`#trial-key`) and the download links.
+- Replace the test-beat demo with real tracks.
 - Have a lawyer read the FAQ answer about using the sounds in releases.
 
 To preview: `python3 -m http.server --directory website`, then open http://localhost:8000.

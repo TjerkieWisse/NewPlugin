@@ -200,3 +200,31 @@ footer nav a:hover { color: var(--ink); }
 .howto h3 { font-size: 18px; }
 .howto p { color: var(--ink-2); font-size: 16px; }
 .howto .button { justify-self: start; margin-top: 10px; }
+
+/* "Hear it": the demo track and its kit on playable pads. */
+.demo-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.demo-tabs[hidden] { display: none; }
+.demo-tabs .button[aria-selected="true"] { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.demo-wave { display: block; width: 100%; height: 120px; margin-top: 14px; }
+@media (min-width: 720px) { .demo-wave { height: 150px; } }
+.demo-play { flex: none; }
+.demo-play:disabled { opacity: 0.4; }
+.demo-pad { padding: 0; }
+.pad-hit {
+  display: block; width: 100%; padding: 14px 14px 4px; border: 0; background: none; color: inherit;
+  font: inherit; text-align: left; cursor: pointer; position: relative;
+}
+@media (min-width: 720px) { .pad-hit { padding: 18px 20px 6px; } }
+.pad-hit .pad-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 14px; font-weight: 500; }
+.pad-foot { position: relative; display: flex; align-items: center; gap: 6px; padding: 0 14px 12px; }
+@media (min-width: 720px) { .pad-foot { padding: 0 20px 16px; } }
+.pad-step {
+  width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); background: var(--card);
+  color: var(--ink); font: 400 16px/1 "Geist", sans-serif; cursor: pointer;
+}
+.pad-step:disabled { opacity: 0.3; cursor: default; }
+.pad-key { margin-left: auto; }
+@media (max-width: 480px) { .pad-key { display: none; } .pad-hit .pad-head .mono { display: none; } }
+.buy .try-line { margin-top: 16px; font-size: 15px; color: var(--ink-2); }
+
+.trial-notes { margin-top: 48px; }

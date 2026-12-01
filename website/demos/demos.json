@@ -1,0 +1,25 @@
+[
+  {
+    "id": "test-beat",
+    "title": "Test beat",
+    "credit": "A made-up beat KITNAP's own tests use",
+    "track": "demos/test-beat/track.mp3",
+    "pads": {
+      "kick": [
+        "demos/test-beat/kick_1.wav",
+        "demos/test-beat/kick_2.wav",
+        "demos/test-beat/kick_3.wav",
+        "demos/test-beat/kick_4.wav",
+        "demos/test-beat/kick_5.wav"
+      ],
+      "snare": [
+        "demos/test-beat/snare_1.wav"
+      ],
+      "cymbals": [
+        "demos/test-beat/cymbals_1.wav",
+        "demos/test-beat/cymbals_2.wav",
+        "demos/test-beat/cymbals_3.wav"
+      ]
+    }
+  }
+]

@@ -30,7 +30,8 @@
       </a>
       <nav aria-label="Main">
         <a href="#how">How it works</a>
-        <a href="#features">Features</a>
+        <a href="#demo">Hear it</a>
+        <a href="/try">Try free</a>
         <a href="#faq">FAQ</a>
         <a class="button primary small buy-link" href="#buy">Get KITNAP</a>
       </nav>
@@ -45,7 +46,7 @@
         <p class="lead">Drop in a song. KITNAP's AI pulls the drums out of the mix and cuts out the kick, snare and cymbals, exactly as they sound on the record. Ready to play, drag into your DAW or export.</p>
         <div class="actions">
           <a class="button primary buy-link" href="#buy">Get KITNAP</a>
-          <a class="button" href="#how">See how it works</a>
+          <a class="button" href="/try">Try it free</a>
         </div>
         <p class="formats mono">VST3 · AU · STANDALONE · MAC &amp; WINDOWS</p>
 
@@ -116,6 +117,30 @@
       </div>
     </section>
 
+    <section id="demo" aria-labelledby="demo-title">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker mono">HEAR IT</span>
+          <h2 id="demo-title">Play a kit KITNAP stole.</h2>
+          <p>Listen to the track, then play the drums KITNAP took from it. Click a pad, or press 1, 2 and 3; ‹ › flips through the variations it found.</p>
+        </div>
+        <div class="demo" data-demos="demos/demos.json">
+          <div class="demo-tabs" role="tablist" hidden></div>
+          <div class="song card">
+            <div class="song-head">
+              <div>
+                <h3 class="demo-title">Loading…</h3>
+                <p class="mono demo-credit"></p>
+              </div>
+              <button class="button small primary demo-play" type="button" disabled>Play the track</button>
+            </div>
+            <canvas class="demo-wave" aria-label="The track's waveform"></canvas>
+          </div>
+          <div class="pads demo-pads"></div>
+        </div>
+      </div>
+    </section>
+
     <section aria-label="KITNAP's window">
       <div class="wrap">
         <div class="shot card">
@@ -175,6 +200,7 @@
             <li>One licence for two computers</li>
           </ul>
           <a class="button primary" href="mailto:support@fortyvolts.com?subject=Tell%20me%20when%20KITNAP%20launches">Tell me when it launches</a>
+          <p class="try-line">Not sure yet? <a href="/try">Try it free: 3 kits from your own songs.</a></p>
           <p class="small-print mono">ONE-TIME PURCHASE · SECURE CHECKOUT BY POLAR</p>
         </div>
       </div>
@@ -189,6 +215,10 @@
         <details>
           <summary>What do I need?</summary>
           <p>A Mac (Apple Silicon or Intel) or a 64-bit Windows PC, and a DAW that loads VST3 plugins, or Audio Units on a Mac: Ableton Live, FL Studio, Logic Pro, Cubase, Studio One, Reaper, GarageBand and others. KITNAP also runs on its own as an app. The AI models take about 500 MB of disk space.</p>
+        </details>
+        <details>
+          <summary>Can I try it first?</summary>
+          <p>Yes: the free trial makes 3 kits from your own songs, and they're yours to keep, to play, drag into your DAW and export. Get a trial key on the <a href="/try">trial page</a>. Each trial kit is counted online, so you need an internet connection while making one.</p>
         </details>
         <details>
           <summary>Which sounds do I get?</summary>
@@ -225,5 +255,6 @@
     </div>
   </footer>
   <script src="stage.js" defer></script>
+  <script src="demo.js" defer></script>
 </body>
 </html>

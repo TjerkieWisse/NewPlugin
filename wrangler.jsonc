@@ -1,0 +1,11 @@
+// Cloudflare: fortyvolts.com is a Worker that only serves the static files in website/ (no code).
+// The Worker in the Cloudflare dashboard must be called the same as "name" here.
+{
+  "name": "fortyvolts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./website",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

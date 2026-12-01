@@ -5,8 +5,10 @@ where Polar sends buyers after paying (set the checkout link's Success URL to
 `https://fortyvolts.com/thanks`). Fonts (Geist, Geist Mono, Michroma; SIL Open Font License, texts in
 `fonts/`), the FortyVolts logo and the screenshot are the plugin's own.
 
-**Hosting:** Cloudflare Pages, from this repository: build command empty, output directory
-`website`, custom domain fortyvolts.com. Every push to the branch updates the site.
+**Hosting:** a Cloudflare Worker that only serves these files (`wrangler.jsonc` in the repository
+root), connected to this repository with Workers Builds: Worker name `fortyvolts`, build command
+empty, deploy command `npx wrangler deploy`, custom domain fortyvolts.com. Every push to the branch
+updates the site.
 
 **Before launch:**
 - Each `href="#buy"` with class `buy-link` gets the live Polar checkout link, and the price card's

@@ -2,7 +2,9 @@ name: Build
 
 on:
   push:
+    paths-ignore: ['website/**']   # the website needs no plugin build
   pull_request:
+    paths-ignore: ['website/**']
   workflow_dispatch:
 
 jobs:

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KITNAP — Steal the drum kit from any track | FortyVolts</title>
+  <meta name="description" content="Drop in any song and KITNAP's AI cuts out its kick, snare and cymbals, exactly as they sound on the record. A drum sampler plugin for Mac: VST3, AU and standalone.">
+  <link rel="canonical" href="https://fortyvolts.com/">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="KITNAP — Steal the drum kit from any track">
+  <meta property="og:description" content="Drop in any song and KITNAP's AI cuts out its kick, snare and cymbals, exactly as they sound on the record.">
+  <meta property="og:image" content="https://fortyvolts.com/img/og.jpg">
+  <meta property="og:url" content="https://fortyvolts.com/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="fonts/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/Geist-Light.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Until the store opens, every Buy button goes to the price card, which says KITNAP is coming
+       soon. At launch: put the live Polar checkout link in each href="#buy" with class "buy-link",
+       and swap the price card's "coming soon" for the price and a Buy button. -->
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="FortyVolts KITNAP, home">
+        <img src="img/fortyvolts.svg" alt="FortyVolts" width="132" height="17">
+        <span class="divider" aria-hidden="true"></span>
+        <span class="name">Kitnap</span>
+      </a>
+      <nav aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#faq">FAQ</a>
+        <a class="button primary small buy-link" href="#buy">Get KITNAP</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <div class="wrap">
+        <p class="eyebrow name">Kitnap by FortyVolts</p>
+        <h1 id="title">Steal the drum kit from any track.</h1>
+        <p class="lead">Drop in a song. KITNAP's AI pulls the drums out of the mix and cuts out the kick, snare and cymbals, exactly as they sound on the record. Ready to play, drag into your DAW or export.</p>
+        <div class="actions">
+          <a class="button primary buy-link" href="#buy">Get KITNAP</a>
+          <a class="button" href="#how">See how it works</a>
+        </div>
+        <p class="formats mono">VST3 · AU · STANDALONE · FOR MAC</p>
+
+        <div class="stage" aria-hidden="true">
+          <div class="song card">
+            <div class="song-head">
+              <div>
+                <h3>Your song</h3>
+                <p class="mono">WAV · MP3 · AIFF · FLAC · OGG</p>
+              </div>
+              <div class="count"><b>96</b><span class="mono">hits found</span></div>
+            </div>
+            <canvas class="wave"></canvas>
+            <div class="ruler mono"><span>0:00</span><span>0:01</span><span>0:03</span><span>0:05</span></div>
+          </div>
+          <svg width="0" height="0" style="position:absolute">
+            <defs>
+              <linearGradient id="aurora-fill" x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0" stop-color="#7b61ff"/><stop offset="0.5" stop-color="#00b7ff"/><stop offset="1" stop-color="#00d9a0"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="pads">
+            <div class="pad">
+              <div class="pad-head"><span>Kick</span><span class="mono">C1</span></div>
+              <svg viewBox="0 0 200 64" preserveAspectRatio="none"><path d="M0.0 32.0 L3.3 7.5 L6.7 9.2 L10.0 7.4 L13.3 10.2 L16.7 9.8 L20.0 11.0 L23.3 16.1 L26.7 17.4 L30.0 13.6 L33.3 17.9 L36.7 18.9 L40.0 16.2 L43.3 19.5 L46.7 18.8 L50.0 21.1 L53.3 21.2 L56.7 23.5 L60.0 22.5 L63.3 22.5 L66.7 24.0 L70.0 24.0 L73.3 24.7 L76.7 26.5 L80.0 25.4 L83.3 26.2 L86.7 27.1 L90.0 27.9 L93.3 26.8 L96.7 27.7 L100.0 27.6 L103.3 27.7 L106.7 28.2 L110.0 28.2 L113.3 29.0 L116.7 28.8 L120.0 29.3 L123.3 29.1 L126.7 29.3 L130.0 30.1 L133.3 30.2 L136.7 30.2 L140.0 29.9 L143.3 30.3 L146.7 30.3 L150.0 30.6 L153.3 30.6 L156.7 30.7 L160.0 30.8 L163.3 30.8 L166.7 30.9 L170.0 30.9 L173.3 31.0 L176.7 31.0 L180.0 31.1 L183.3 31.1 L186.7 31.2 L190.0 31.4 L193.3 31.3 L196.7 31.3 L200.0 31.4 L200.0 32.6 L196.7 32.7 L193.3 32.7 L190.0 32.6 L186.7 32.8 L183.3 32.9 L180.0 32.9 L176.7 33.0 L173.3 33.0 L170.0 33.1 L166.7 33.1 L163.3 33.2 L160.0 33.2 L156.7 33.3 L153.3 33.4 L150.0 33.4 L146.7 33.7 L143.3 33.7 L140.0 34.1 L136.7 33.8 L133.3 33.8 L130.0 33.9 L126.7 34.7 L123.3 34.9 L120.0 34.7 L116.7 35.2 L113.3 35.0 L110.0 35.8 L106.7 35.8 L103.3 36.3 L100.0 36.4 L96.7 36.3 L93.3 37.2 L90.0 36.1 L86.7 36.9 L83.3 37.8 L80.0 38.6 L76.7 37.5 L73.3 39.3 L70.0 40.0 L66.7 40.0 L63.3 41.5 L60.0 41.5 L56.7 40.5 L53.3 42.8 L50.0 42.9 L46.7 45.2 L43.3 44.5 L40.0 47.8 L36.7 45.1 L33.3 46.1 L30.0 50.4 L26.7 46.6 L23.3 47.9 L20.0 53.0 L16.7 54.2 L13.3 53.8 L10.0 56.6 L6.7 54.8 L3.3 56.5 L0.0 32.0 Z"/></svg>
+              <p class="mono">drag me</p>
+            </div>
+            <div class="pad">
+              <div class="pad-head"><span>Snare</span><span class="mono">D1</span></div>
+              <svg viewBox="0 0 200 64" preserveAspectRatio="none"><path d="M0.0 32.0 L3.3 9.7 L6.7 9.3 L10.0 9.6 L13.3 16.3 L16.7 12.7 L20.0 16.6 L23.3 20.1 L26.7 22.6 L30.0 19.3 L33.3 20.0 L36.7 25.1 L40.0 23.1 L43.3 25.3 L46.7 26.8 L50.0 27.0 L53.3 26.3 L56.7 26.6 L60.0 28.9 L63.3 28.2 L66.7 29.5 L70.0 28.8 L73.3 29.6 L76.7 29.2 L80.0 29.4 L83.3 30.1 L86.7 29.9 L90.0 30.6 L93.3 30.9 L96.7 30.7 L100.0 31.2 L103.3 31.2 L106.7 31.2 L110.0 31.2 L113.3 31.4 L116.7 31.5 L120.0 31.3 L123.3 31.5 L126.7 31.4 L130.0 31.5 L133.3 31.6 L136.7 31.7 L140.0 31.7 L143.3 31.7 L146.7 31.7 L150.0 31.8 L153.3 31.8 L156.7 31.8 L160.0 31.8 L163.3 31.9 L166.7 31.9 L170.0 31.9 L173.3 31.9 L176.7 31.9 L180.0 31.9 L183.3 31.9 L186.7 32.0 L190.0 31.9 L193.3 31.9 L196.7 32.0 L200.0 32.0 L200.0 32.0 L196.7 32.0 L193.3 32.1 L190.0 32.1 L186.7 32.0 L183.3 32.1 L180.0 32.1 L176.7 32.1 L173.3 32.1 L170.0 32.1 L166.7 32.1 L163.3 32.1 L160.0 32.2 L156.7 32.2 L153.3 32.2 L150.0 32.2 L146.7 32.3 L143.3 32.3 L140.0 32.3 L136.7 32.3 L133.3 32.4 L130.0 32.5 L126.7 32.6 L123.3 32.5 L120.0 32.7 L116.7 32.5 L113.3 32.6 L110.0 32.8 L106.7 32.8 L103.3 32.8 L100.0 32.8 L96.7 33.3 L93.3 33.1 L90.0 33.4 L86.7 34.1 L83.3 33.9 L80.0 34.6 L76.7 34.8 L73.3 34.4 L70.0 35.2 L66.7 34.5 L63.3 35.8 L60.0 35.1 L56.7 37.4 L53.3 37.7 L50.0 37.0 L46.7 37.2 L43.3 38.7 L40.0 40.9 L36.7 38.9 L33.3 44.0 L30.0 44.7 L26.7 41.4 L23.3 43.9 L20.0 47.4 L16.7 51.3 L13.3 47.7 L10.0 54.4 L6.7 54.7 L3.3 54.3 L0.0 32.0 Z"/></svg>
+              <p class="mono">drag me</p>
+            </div>
+            <div class="pad">
+              <div class="pad-head"><span>Cymbals</span><span class="mono">F#1</span></div>
+              <svg viewBox="0 0 200 64" preserveAspectRatio="none"><path d="M0.0 32.0 L3.3 27.9 L6.7 27.9 L10.0 29.5 L13.3 28.8 L16.7 29.5 L20.0 29.6 L23.3 30.3 L26.7 30.2 L30.0 30.4 L33.3 31.1 L36.7 31.2 L40.0 31.0 L43.3 31.0 L46.7 31.4 L50.0 31.4 L53.3 31.5 L56.7 31.6 L60.0 31.7 L63.3 31.7 L66.7 31.8 L70.0 31.8 L73.3 31.8 L76.7 31.8 L80.0 31.8 L83.3 31.9 L86.7 31.9 L90.0 31.9 L93.3 31.9 L96.7 31.9 L100.0 31.9 L103.3 32.0 L200.0 32.0 L200.0 32.0 L103.3 32.0 L100.0 32.1 L96.7 32.1 L93.3 32.1 L90.0 32.1 L86.7 32.1 L83.3 32.1 L80.0 32.2 L76.7 32.2 L73.3 32.2 L70.0 32.2 L66.7 32.2 L63.3 32.3 L60.0 32.3 L56.7 32.4 L53.3 32.5 L50.0 32.6 L46.7 32.6 L43.3 33.0 L40.0 33.0 L36.7 32.8 L33.3 32.9 L30.0 33.6 L26.7 33.8 L23.3 33.7 L20.0 34.4 L16.7 34.5 L13.3 35.2 L10.0 34.5 L6.7 36.1 L3.3 36.1 L0.0 32.0 Z"/></svg>
+              <p class="mono">drag me</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker mono">HOW IT WORKS</span>
+          <h2 id="how-title">From a finished record to your own drum kit.</h2>
+          <p>Two AI models do the work, right on your Mac. Your songs never leave your computer.</p>
+        </div>
+        <div class="steps">
+          <div class="step card">
+            <span class="num">01</span>
+            <h3>Drop a song</h3>
+            <p>Put KITNAP on an instrument track and drop any song or drum loop on it. WAV, MP3, AIFF, FLAC and OGG, up to 12 minutes.</p>
+          </div>
+          <div class="step card">
+            <span class="num">02</span>
+            <h3>Watch the drums get kidnapped</h3>
+            <p>The first model pulls the drums out of the mix, the second splits them into kick, snare, hi-hats and cymbals. Then KITNAP finds every hit and cuts out the cleanest ones. A full song takes a few minutes.</p>
+          </div>
+          <div class="step card">
+            <span class="num">03</span>
+            <h3>Play, drag, export</h3>
+            <p>Three pads: kick, snare, and hi-hats &amp; cymbals. Play them from MIDI, drag a sound straight into your DAW, or export the whole kit as WAVs.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-label="KITNAP's window">
+      <div class="wrap">
+        <div class="shot card">
+          <img src="img/kitnap.webp" srcset="img/kitnap-960.webp 960w, img/kitnap.webp 1920w" sizes="(min-width: 1120px) 1100px, 100vw"
+               width="1920" height="1280" loading="lazy" alt="KITNAP's window: the song's waveform with 96 hits found, and the kick, snare and cymbals pads with their sounds.">
+        </div>
+        <p class="caption mono">A beat in, a kit out: 96 hits found, the best of each drum on its pad.</p>
+      </div>
+    </section>
+
+    <section id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker mono">FEATURES</span>
+          <h2 id="features-title">The real sounds of the record, ready to play.</h2>
+        </div>
+        <div class="features">
+          <div class="feature card">
+            <h3>The actual drums</h3>
+            <p>Not a sample that sounds a bit like it: the kick, snare and cymbals from the song itself, cut straight out of the record.</p>
+          </div>
+          <div class="feature card">
+            <h3>Clean single hits</h3>
+            <p>Rolls and flams are skipped, and every sound ends before the next hit comes in, so you get one clean hit per pad.</p>
+          </div>
+          <div class="feature card">
+            <h3>Variations</h3>
+            <p>Two different snares in one track? Flip through them with ‹ ›. On the cymbals pad: closed and open hats, crash and ride.</p>
+          </div>
+          <div class="feature card">
+            <h3>Plays from MIDI</h3>
+            <p>KITNAP follows the General MIDI drum map, so any drum pattern you already have plays it straight away.</p>
+            <div class="notes"><span class="note">KICK C1</span><span class="note">SNARE D1</span><span class="note">CYMBALS F#1</span></div>
+          </div>
+          <div class="feature card">
+            <h3>Drag it anywhere</h3>
+            <p>Drag a pad onto a track or into your favourite sampler to get its WAV, or export the whole kit as a folder of 24-bit WAVs.</p>
+          </div>
+          <div class="feature card">
+            <h3>Saved with your project</h3>
+            <p>The whole kit, every variation included, is stored in your session. Reopening is instant, even if you moved or deleted the song.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="buy" aria-labelledby="buy-title">
+      <div class="wrap">
+        <div class="buy card">
+          <p class="name">Kitnap</p>
+          <h2 id="buy-title" class="price soon">Coming soon</h2>
+          <ul>
+            <li>VST3, Audio Unit and standalone app for Mac</li>
+            <li>Works in Ableton Live, FL Studio, Logic Pro and any DAW that loads VST3 or AU</li>
+            <li>The AI runs on your own Mac: no uploads, no subscription</li>
+            <li>One licence for two computers</li>
+          </ul>
+          <a class="button primary" href="mailto:support@fortyvolts.com?subject=Tell%20me%20when%20KITNAP%20launches">Tell me when it launches</a>
+          <p class="small-print mono">ONE-TIME PURCHASE · SECURE CHECKOUT BY POLAR</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" aria-labelledby="faq-title">
+      <div class="wrap faq">
+        <div class="section-head">
+          <span class="kicker mono">FAQ</span>
+          <h2 id="faq-title">Questions</h2>
+        </div>
+        <details>
+          <summary>What do I need?</summary>
+          <p>A Mac (Apple Silicon or Intel) and a DAW that loads VST3 or Audio Unit plugins: Ableton Live, FL Studio, Logic Pro, Cubase, Studio One, Reaper, GarageBand and others. KITNAP also runs on its own as an app. The AI models take about 500 MB of disk space.</p>
+        </details>
+        <details>
+          <summary>Which sounds do I get?</summary>
+          <p>Three pads: the kick, the snare, and the hi-hats and cymbals together. Each is a single hit cut straight out of the song. When a track has more than one kick or snare, or open and closed hats, you can flip between them. Toms are left out.</p>
+        </details>
+        <details>
+          <summary>How long does it take?</summary>
+          <p>A full song takes a few minutes. After that the kit is saved inside your project, so it never has to be made again.</p>
+        </details>
+        <details>
+          <summary>Can I use the sounds in my releases?</summary>
+          <p>The sounds come from the songs you load, so the rights to them stay with whoever owns those recordings. KITNAP is great for practice, sketches, beat-making and learning how a record was built. Before you release music with a sound from someone else's song, clear the sample with its owner, or use the kit as a reference to recreate the sound yourself.</p>
+        </details>
+        <details>
+          <summary>How does the licence work?</summary>
+          <p>You buy KITNAP once and get a licence key by email. Paste it into KITNAP to activate it; one key works on two computers. Moving to a new computer? Deactivate the old one, in KITNAP or in your account, and activate the new one.</p>
+          <p>KITNAP checks your licence about once a day when you're online, and keeps working offline for 30 days.</p>
+        </details>
+        <details>
+          <summary>Do my songs get uploaded anywhere?</summary>
+          <p>No. Both AI models run on your own Mac. The only thing KITNAP sends over the internet is the licence check: your key, your computer's name and operating system (so you can recognise it in your account), and an anonymous code that ties the activation to this computer.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <img src="img/fortyvolts.svg" alt="FortyVolts" width="120" height="15">
+      <nav aria-label="Footer">
+        <a href="mailto:support@fortyvolts.com">support@fortyvolts.com</a>
+        <span class="mono">© 2026 FortyVolts</span>
+      </nav>
+    </div>
+  </footer>
+  <script src="stage.js" defer></script>
+</body>
+</html>

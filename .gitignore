@@ -7,3 +7,6 @@ cmake-build-*/
 *.user
 .DS_Store
 __pycache__/
+
+# Cloudflare wrangler: local cache from previewing the website
+.wrangler/

@@ -145,7 +145,7 @@ public:
         // 1. The first model pulls the drums out of the mix. 2. The second splits them into kick, snare,
         // toms, hi-hat and cymbals. 3. Each pad gets single hits cut straight out of its own part.
         // The two AI steps take nearly all of the time, so they get nearly all of the progress bar.
-        constexpr float separateEnd = 0.6f, splitEnd = 0.98f;
+        static constexpr float separateEnd = 0.6f, splitEnd = 0.98f; // static: MSVC wants a capture otherwise
         auto cancel = [this] { return threadShouldExit(); };
 
         stage.store ((int) KitState::Stage::separating);

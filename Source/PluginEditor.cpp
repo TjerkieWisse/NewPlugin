@@ -117,6 +117,9 @@ KitnapAudioProcessorEditor::KitnapAudioProcessorEditor (KitnapAudioProcessor& p)
     licencePanel.setComponentID ("licencePanel");
 
     processor.addChangeListener (this);
+    processor.onLicenceNeeded = [this] { credits.setVisible (false); licencePanel.setVisible (true); };
+    licence->addChangeListener (this);
+    updateLicenceButton();
     setSize (960, 640);
     refreshPads();
     waveform.kitChanged();
@@ -130,6 +133,8 @@ KitnapAudioProcessorEditor::KitnapAudioProcessorEditor (KitnapAudioProcessor& p)
 KitnapAudioProcessorEditor::~KitnapAudioProcessorEditor()
 {
     processor.removeChangeListener (this);
+    processor.onLicenceNeeded = nullptr;
+    licence->removeChangeListener (this);
     setLookAndFeel (nullptr);
 }
 
@@ -175,7 +180,8 @@ void KitnapAudioProcessorEditor::paintBackground (juce::Graphics& g)
 void KitnapAudioProcessorEditor::resized()
 {
     background = {};
-    licenceButton.setBounds (544, 22, 84, 36);
+    const int licenceWidth = licenceButton.getButtonText() == "Licence" ? 84 : 128;
+    licenceButton.setBounds (628 - licenceWidth, 22, licenceWidth, 36);
     creditsButton.setBounds (636, 22, 84, 36);
     loadButton.setBounds (728, 22, 84, 36);
     exportButton.setBounds (820, 22, 116, 36);
@@ -267,8 +273,27 @@ void KitnapAudioProcessorEditor::dragPadOut (int pad)
 }
 
 //==============================================================================
-void KitnapAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaster*)
+// During a free trial the header shows how many kits are left.
+void KitnapAudioProcessorEditor::updateLicenceButton()
 {
+    const auto rec = licence->record();
+    const auto text = ! rec.isTrial() ? juce::String ("Licence")
+                    : rec.kitsLeft() == 0 ? juce::String ("Trial over")
+                                          : "Trial: " + juce::String (rec.kitsLeft()) + " left";
+    if (text != licenceButton.getButtonText())
+    {
+        licenceButton.setButtonText (text);
+        resized();
+    }
+}
+
+void KitnapAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
+{
+    if (source == &licence.get())
+    {
+        updateLicenceButton();
+        return;
+    }
     refreshPads();
     waveform.kitChanged();
 }

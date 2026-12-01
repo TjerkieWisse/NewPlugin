@@ -7,6 +7,7 @@
 //            checks it, and deactivates it again.
 
 #include "licence/Licence.h"
+#include <juce_cryptography/juce_cryptography.h>
 #include <iostream>
 
 using namespace kitnap;
@@ -51,35 +52,42 @@ HttpReply reply (int status, const juce::String& json = {})
     return { status, juce::JSON::parse (json) };
 }
 
-// A licence key as Polar describes it (API version 2026-10).
-juce::String licenceKeyJson (const juce::String& benefitId, const juce::String& status, const juce::String& expires)
+// A licence key as Polar describes it (API version 2026-10). limitUsage "null": a bought licence;
+// a number: a free trial with that many kits.
+juce::String licenceKeyJson (const juce::String& benefitId, const juce::String& status, const juce::String& expires,
+                             const juce::String& limitUsage = "null", int usage = 0)
 {
     return R"({"id":"508176f7-2f0e-4b4e-8d0b-2b8c1d7c9e11","created_at":"2026-11-20T09:12:44.512331Z","modified_at":null,)"
            R"("organization_id":")" + org + R"(","customer_id":"0c6f1b2e-0a4d-4f4a-9a43-7d8e6b5c4a39",)"
            R"("customer":{"id":"0c6f1b2e-0a4d-4f4a-9a43-7d8e6b5c4a39","email":"buyer@example.com","name":"A Buyer"},)"
            R"("member_id":null,"member":null,"benefit_id":")" + benefitId + R"(","key":")" + key + R"(",)"
-           R"("display_key":"****-E304DA","status":")" + status + R"(","limit_activations":2,"usage":0,"limit_usage":null,)"
+           R"("display_key":"****-E304DA","status":")" + status + R"(","limit_activations":2,"usage":)" + juce::String (usage)
+         + R"(,"limit_usage":)" + limitUsage + ","
            R"("validations":3,"last_validated_at":"2026-11-24T18:00:01.000001Z","expires_at":)" + expires + "}";
 }
 
 juce::String activationJson (const juce::String& benefitId = benefit, const juce::String& status = "granted",
-                             const juce::String& expires = "null")
+                             const juce::String& expires = "null", const juce::String& limitUsage = "null", int usage = 0)
 {
     return R"({"id":")" + activationId + R"(","license_key_id":"508176f7-2f0e-4b4e-8d0b-2b8c1d7c9e11","label":"Studio Mac",)"
            R"("meta":{"os":"Mac OSX"},"created_at":"2026-11-25T12:00:00.000000Z","modified_at":null,"license_key":)"
-         + licenceKeyJson (benefitId, status, expires) + "}";
+         + licenceKeyJson (benefitId, status, expires, limitUsage, usage) + "}";
 }
 
-juce::String validatedJson (const juce::String& status = "granted")
+juce::String validatedJson (const juce::String& status = "granted", const juce::String& benefitId = benefit,
+                            const juce::String& limitUsage = "null", int usage = 0)
 {
-    auto json = licenceKeyJson (benefit, status, "null").dropLastCharacters (1);
+    auto json = licenceKeyJson (benefitId, status, "null", limitUsage, usage).dropLastCharacters (1);
     return json + R"(,"activation":{"id":")" + activationId + R"(","license_key_id":"508176f7-2f0e-4b4e-8d0b-2b8c1d7c9e11",)"
                   R"("label":"Studio Mac","meta":{},"created_at":"2026-11-25T12:00:00Z","modified_at":null}})";
 }
 
-LicenceConfig config (const juce::String& benefitId = benefit)
+const juce::String trialBenefit = "3c1d9e2a-7f40-4b6e-a1d2-9e8f7c6b5a43";
+
+LicenceConfig config (const juce::String& benefitId = benefit, const juce::String& trialBenefitId = {})
 {
-    return { org, benefitId, "https://api.example.test/", "https://example.test/buy", "https://example.test/portal" };
+    return { org, benefitId, "https://api.example.test/", "https://example.test/buy", "https://example.test/portal",
+             trialBenefitId, "https://example.test/try" };
 }
 
 const juce::Time t0 (2026, 10, 25, 12, 0, 0, 0, false); // 25 November 2026, 12:00 UTC
@@ -89,7 +97,7 @@ int runLive (const juce::String& api, const juce::String& organization, const ju
 {
     const auto file = juce::File::createTempFile (".json");
     WebHttpClient http;
-    Licence licence ({ organization, {}, api, {}, {} }, file, "live-test-device", "KITNAP live test", http);
+    Licence licence ({ organization, {}, api, {}, {}, {}, {} }, file, "live-test-device", "KITNAP live test", http);
     const auto now = juce::Time::getCurrentTime();
 
     std::cout << "Activating on " << api << "\n";
@@ -176,7 +184,7 @@ int main (int argc, char** argv)
         expect (again.state (t0) == LicenceState::active && again.record().activationId == activationId, "reads back");
         Licence otherComputer (config(), file, "device-b", "Laptop", polar);
         expect (otherComputer.state (t0) == LicenceState::none, "copied to another computer: not activated there");
-        Licence otherStore ({ "00000000-0000-0000-0000-000000000001", {}, "https://api.example.test", {}, {} }, file,
+        Licence otherStore ({ "00000000-0000-0000-0000-000000000001", {}, "https://api.example.test", {}, {}, {}, {} }, file,
                             "device-a", "Studio Mac", polar);
         expect (otherStore.state (t0) == LicenceState::none, "another store's build doesn't count it");
         const auto original = file.loadFileAsString();
@@ -276,6 +284,109 @@ int main (int argc, char** argv)
         file.deleteFile();
         polar.answer = [] (auto&, auto&) { return reply (200, activationJson ("11111111-2222-3333-4444-555555555555")); };
         expect (anyBenefit.activate (key, t0).isEmpty(), "without a benefit set, any key of the store works");
+    }
+
+    std::cout << "A free trial: 3 kits, counted by Polar\n";
+    {
+        file.deleteFile();
+        Licence licence (config (benefit, trialBenefit), file, "device-a", "Studio Mac", polar);
+        polar.answer = [] (auto&, auto&) { return reply (200, activationJson (trialBenefit, "granted", "null", "3", 0)); };
+        expect (licence.activate (key, t0).isEmpty() && licence.record().isTrial() && licence.record().kitsLeft() == 3
+                    && licence.state (t0) == LicenceState::active,
+                "a trial key activates, with 3 kits");
+
+        int usedInPolar = 0;
+        polar.calls.clear();
+        polar.answer = [&usedInPolar] (const juce::String& action, const juce::var& body)
+        {
+            if (action != "validate")
+                return reply (500);
+            const int add = (int) body.getProperty ("increment_usage", 0);
+            if (usedInPolar + add > 3)
+                return reply (400, R"({"error":"BadRequest","detail":"License key usage limit exceeded"})");
+            usedInPolar += add;
+            return reply (200, validatedJson ("granted", trialBenefit, "3", usedInPolar));
+        };
+        juce::String message;
+        expect (licence.useKit (after (1), message) == Licence::Use::ok && licence.record().kitsLeft() == 2, "first kit: 2 left");
+        const auto& body = polar.calls.back().body;
+        expect (polar.calls.back().action == "validate" && (int) body["increment_usage"] == 1 && body["activation_id"] == activationId
+                    && body["benefit_id"] == trialBenefit,
+                "  counted with Polar for this activation of the trial");
+        expect (licence.useKit (after (2), message) == Licence::Use::ok && licence.useKit (after (3), message) == Licence::Use::ok
+                    && licence.record().kitsLeft() == 0 && licence.state (after (3)) == LicenceState::trialOver,
+                "after the third: the trial is over");
+        polar.calls.clear();
+        const auto fourth = licence.useKit (after (4), message);
+        expect (fourth == Licence::Use::usedUp && polar.calls.empty() && message.contains ("used up"),
+                "a fourth: used up, without asking Polar: \"" + message + "\"");
+
+        Licence again (config (benefit, trialBenefit), file, "device-a", "Studio Mac", polar);
+        expect (again.state (after (4)) == LicenceState::trialOver, "still over after a restart");
+        file.replaceWithText (file.loadFileAsString().replace (R"("usage": 3)", R"("usage": 0)"));
+        Licence edited (config (benefit, trialBenefit), file, "device-a", "Studio Mac", polar);
+        expect (! edited.record().valid(), "setting the count back in the file: doesn't count");
+
+        // Polar does the counting: a fresh install that thinks there are kits left is told otherwise.
+        file.deleteFile();
+        Licence fresh (config (benefit, trialBenefit), file, "device-a", "Studio Mac", polar);
+        polar.answer = [] (const juce::String& action, auto&)
+        {
+            return action == "activate" ? reply (200, activationJson (trialBenefit, "granted", "null", "3", 1))
+                                        : reply (400, R"({"error":"BadRequest","detail":"License key usage limit exceeded"})");
+        };
+        fresh.activate (key, t0);
+        expect (fresh.record().kitsLeft() == 2 && fresh.useKit (after (1), message) == Licence::Use::usedUp
+                    && fresh.state (after (1)) == LicenceState::trialOver,
+                "Polar says no more: over, whatever this computer thought");
+
+        file.deleteFile();
+        Licence offline (config (benefit, trialBenefit), file, "device-a", "Studio Mac", polar);
+        polar.answer = [] (const juce::String& action, auto&)
+        {
+            return action == "activate" ? reply (200, activationJson (trialBenefit, "granted", "null", "3", 0)) : reply (0);
+        };
+        offline.activate (key, t0);
+        expect (offline.useKit (after (1), message) == Licence::Use::noAnswer && offline.record().kitsLeft() == 3
+                    && message.contains ("needs the internet"),
+                "offline: no trial kit, and none used");
+
+        polar.answer = [] (auto&, auto&) { return reply (200, activationJson (trialBenefit, "granted", "null", "3", 3)); };
+        file.deleteFile();
+        Licence spent (config (benefit, trialBenefit), file, "device-a", "Studio Mac", polar);
+        const auto problem = spent.activate (key, t0);
+        expect (problem.contains ("already used up") && spent.state (t0) == LicenceState::trialOver,
+                "activating a used-up trial key: says so");
+
+        file.deleteFile();
+        Licence bought (config (benefit, trialBenefit), file, "device-a", "Studio Mac", polar);
+        polar.answer = [] (auto&, auto&) { return reply (200, activationJson()); };
+        bought.activate (key, t0);
+        polar.calls.clear();
+        expect (! bought.record().isTrial() && bought.useKit (after (1), message) == Licence::Use::ok && polar.calls.empty(),
+                "a bought licence: every kit goes ahead, nothing counted");
+
+        file.deleteFile();
+        Licence other (config (benefit, trialBenefit), file, "device-a", "Studio Mac", polar);
+        polar.answer = [] (const juce::String& action, auto&)
+        {
+            return action == "activate" ? reply (200, activationJson ("11111111-2222-3333-4444-555555555555")) : reply (204);
+        };
+        expect (other.activate (key, t0).contains ("another product"), "with both benefits set, other products' keys still don't count");
+    }
+
+    std::cout << "Activations from before trials\n";
+    {
+        // A licence file as the first version wrote it: no benefit or usage, signed without them.
+        const auto checkedMs = juce::String (t0.toMilliseconds());
+        const auto text = juce::StringArray { "kitnap-licence-1", org, "device-a", key, "****-E304DA", activationId, "Studio Mac",
+                                              checkedMs, checkedMs }.joinIntoString ("\n");
+        const auto oldSignature = juce::SHA256 (text.toUTF8()).toHexString();
+        file.replaceWithText (R"({"organization":")" + org + R"(","key":")" + key + R"(","displayKey":"****-E304DA","activation":")"
+                              + activationId + R"(","label":"Studio Mac","checked":)" + checkedMs + R"(,"lastSeen":)" + checkedMs
+                              + R"(,"signature":")" + oldSignature + R"("})");
+        Licence old (config(), file, "device-a", "Studio Mac", polar);
+        expect (old.state (t0) == LicenceState::active && ! old.record().isTrial(), "still activated, as a bought licence");
     }
 
     std::cout << "Deactivating\n";

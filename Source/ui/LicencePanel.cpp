@@ -47,10 +47,11 @@ LicencePanel::LicencePanel()
     checkButton.onClick = [this] { licence->checkNow(); };
     deactivateButton.onClick = [this] { licence->deactivate(); };
     buyButton.onClick = [this] { juce::URL (licence->config().buyUrl).launchInDefaultBrowser(); };
+    tryButton.onClick = [this] { juce::URL (licence->config().trialUrl).launchInDefaultBrowser(); };
     findKeyButton.onClick = [this] { juce::URL (licence->config().accountUrl).launchInDefaultBrowser(); };
     manageButton.onClick = [this] { juce::URL (licence->config().accountUrl).launchInDefaultBrowser(); };
     closeButton.onClick = [this] { setVisible (false); };
-    for (auto* b : { &activateButton, &checkButton, &deactivateButton, &buyButton, &findKeyButton, &manageButton })
+    for (auto* b : { &activateButton, &checkButton, &deactivateButton, &buyButton, &tryButton, &findKeyButton, &manageButton })
         addChildComponent (b);
     addAndMakeVisible (closeButton);
 
@@ -84,24 +85,29 @@ void LicencePanel::activate()
 void LicencePanel::update()
 {
     shownState = licence->state();
+    const bool trialKey = licence->record().isTrial();
+    view = shownState == LicenceState::none || shownState == LicenceState::off ? View::enterKey
+         : shownState == LicenceState::trialOver || (shownState == LicenceState::active && trialKey) ? View::trial
+         : shownState == LicenceState::needsCheck ? View::check
+                                                  : View::licensed;
     const bool busy = licence->isBusy();
-    const bool active = shownState == LicenceState::active;
-    const bool needsCheck = shownState == LicenceState::needsCheck;
-    const bool none = ! active && ! needsCheck;
+    const bool entering = view == View::enterKey || view == View::trial;
+    const bool details = view == View::licensed || view == View::check;
     const auto& cfg = licence->config();
 
-    keyField.setVisible (none);
-    activateButton.setVisible (none);
-    buyButton.setVisible (none && cfg.buyUrl.isNotEmpty());
-    findKeyButton.setVisible (none && cfg.accountUrl.isNotEmpty());
-    checkButton.setVisible (needsCheck);
-    deactivateButton.setVisible (active || needsCheck);
-    manageButton.setVisible ((active || needsCheck) && cfg.accountUrl.isNotEmpty());
+    keyField.setVisible (entering);
+    activateButton.setVisible (entering);
+    buyButton.setVisible (entering && cfg.buyUrl.isNotEmpty());
+    tryButton.setVisible (view == View::enterKey && cfg.trialUrl.isNotEmpty());
+    findKeyButton.setVisible (view == View::enterKey && cfg.accountUrl.isNotEmpty());
+    checkButton.setVisible (view == View::check);
+    deactivateButton.setVisible (details);
+    manageButton.setVisible (details && cfg.accountUrl.isNotEmpty());
 
     keyField.setEnabled (! busy);
     for (auto* b : { &activateButton, &checkButton, &deactivateButton })
         b->setEnabled (! busy);
-    if (active)
+    if (view == View::licensed)
         keyField.clear();
 
     resized();
@@ -125,14 +131,14 @@ void LicencePanel::paint (juce::Graphics& g)
     const auto card = cardBounds().toFloat();
     theme::paintCard (g, card, theme::cardRadius);
 
-    const bool active = shownState == LicenceState::active;
-    const bool needsCheck = shownState == LicenceState::needsCheck;
+    const bool details = view == View::licensed || view == View::check;
     const auto inner = card.reduced ((float) pad, 0.0f);
+    const auto rec = licence->record();
 
     g.setColour (theme::ink);
     g.setFont (theme::font (20.0f, theme::Weight::medium));
-    g.drawText (active || needsCheck ? "Licence" : "Activate KITNAP", inner.withY (card.getY() + 26.0f).withHeight (28.0f),
-                juce::Justification::centredLeft);
+    g.drawText (details ? "Licence" : view == View::trial ? "KITNAP trial" : "Activate KITNAP",
+                inner.withY (card.getY() + 26.0f).withHeight (28.0f), juce::Justification::centredLeft);
 
     if (keyField.isVisible())
     {
@@ -143,15 +149,24 @@ void LicencePanel::paint (juce::Graphics& g)
         g.drawRoundedRectangle (box, 12.0f, 1.0f);
     }
 
-    const juce::String intro = active ? "KITNAP is activated on this computer."
-                             : needsCheck ? "KITNAP checks your licence online about once a month, and hasn't been able to for "
-                                            "a while. Connect to the internet, then press Check now."
-                                          : "Paste the licence key from your purchase email. One key works on two computers.";
+    juce::String intro;
+    if (view == View::licensed)
+        intro = "KITNAP is activated on this computer.";
+    else if (view == View::check)
+        intro = "KITNAP checks your licence online about once a month, and hasn't been able to for a while. Connect to the "
+                "internet, then press Check now.";
+    else if (view == View::trial && shownState == LicenceState::trialOver)
+        intro = "Your free trial's " + juce::String (rec.limitUsage) + " kits are used up, and the kits you made are yours to "
+                "keep. Buy KITNAP and paste your licence key here to keep going.";
+    else if (view == View::trial)
+        intro = "Your free trial: " + juce::String (rec.kitsLeft()) + " of " + juce::String (rec.limitUsage)
+              + " kits left, each yours to keep. Bought KITNAP? Paste your licence key here.";
+    else
+        intro = "Paste the licence key from your email, or your free trial key. A licence works on two computers.";
     drawWrapped (g, intro, theme::font (14.0f, theme::Weight::light), theme::ink, inner.withY (card.getY() + 80.0f).withHeight (44.0f));
 
-    if (active || needsCheck)
+    if (details)
     {
-        const auto rec = licence->record();
         const std::pair<const char*, juce::String> rows[] { { "KEY", rec.displayKey },
                                                             { "COMPUTER", rec.label },
                                                             { "CHECKED", daysAgo (rec.checked) } };
@@ -173,10 +188,10 @@ void LicencePanel::paint (juce::Graphics& g)
     auto colour = licence->lastActionFailed() ? theme::error : theme::inkDim;
     if (licence->isBusy())
     {
-        message = active || needsCheck ? "Talking to the licence server..." : "Checking your key...";
+        message = details ? "Talking to the licence server..." : "Checking your key...";
         colour = theme::inkDim;
     }
-    else if (message.isEmpty() && active)
+    else if (message.isEmpty() && view == View::licensed)
     {
         message = "Moving to a new computer? Deactivate here first, or in your account.";
     }
@@ -191,7 +206,7 @@ void LicencePanel::resized()
 
     // One row of buttons, left to right, whichever are showing.
     auto row = juce::Rectangle<int> (card.getX() + pad, card.getY() + (keyField.isVisible() ? 204 : 236), card.getWidth() - 2 * pad, 36);
-    for (auto* b : { &activateButton, &checkButton, &deactivateButton, &buyButton, &findKeyButton, &manageButton })
+    for (auto* b : { &activateButton, &checkButton, &deactivateButton, &buyButton, &tryButton, &findKeyButton, &manageButton })
         if (b->isVisible())
         {
             const int width = b == &deactivateButton ? 196 : b == &manageButton ? 140 : 120;

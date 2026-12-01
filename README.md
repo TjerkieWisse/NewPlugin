@@ -83,6 +83,7 @@ The models:
 KITNAP is sold through [Polar](https://polar.sh), which emails each buyer a licence key. The key goes into KITNAP once per computer (**Activate**), and works on two computers. To move to another computer, deactivate it on the old one (**Licence → Deactivate this computer**), or in the buyer's Polar account, which lists their computers by name.
 
 - Making a new kit needs an activated licence. Kits already saved in a project always open, play and export, activated or not.
+- **Free trial:** a second Polar product, *KITNAP Trial* (free), gives a trial key that makes **3 kits**, fully usable (play, drag, export) and kept forever. KITNAP recognises a trial key by its usage limit in Polar and has Polar count each new kit before making it, so the count can't be reset on the computer (and making a trial kit needs the internet). The header shows how many are left; when they're used up, the licence panel asks for a bought key. The website's trial page (`KITNAP_TRIAL_URL`) is where people get a trial key.
 - KITNAP checks the key with Polar about once a day while online, and keeps working offline for 30 days after the last check. After that it asks to go online once (**Check now**). A key that's refunded or turned off in Polar, or a computer deactivated in the account, stops working at the next check.
 - The activation is kept in `~/Library/Application Support/FortyVolts/KITNAP/licence.json` (Mac), `%LOCALAPPDATA%\FortyVolts\KITNAP\licence.json` (Windows) or `~/.config/FortyVolts/KITNAP/licence.json` (Linux), signed and tied to that computer: copied elsewhere or edited, it doesn't count.
 - KITNAP talks to Polar's public licence API (`/v1/customer-portal/license-keys/activate`, `validate`, `deactivate`), which needs no secret, so nothing in the plugin is secret. Like any plugin's copy protection, a determined cracker can patch it out; this keeps honest people honest.
@@ -91,12 +92,15 @@ KITNAP is sold through [Polar](https://polar.sh), which emails each buyer a lice
 
 1. In Polar (try it first in the sandbox, [sandbox.polar.sh](https://sandbox.polar.sh), where payments are pretend), create the KITNAP product with a one-time price.
 2. Give it a **License keys** benefit: prefix `KITNAP`, activation limit **2**, customers allowed to deactivate their own activations, no expiry and no usage limit.
+   For the trial, a second product *KITNAP Trial* at a price of 0, with its own **License keys** benefit: prefix `KITNAP-TRIAL`, activation limit **1**, **usage limit 3**, no expiry, and a checkout link of its own for the website's trial page.
 3. Fill in the store details at the top of `CMakeLists.txt`, or pass them when configuring (`-DKITNAP_POLAR_ORGANIZATION_ID=...`):
    - `KITNAP_POLAR_ORGANIZATION_ID`: the organization ID from Polar's settings (required).
    - `KITNAP_POLAR_BENEFIT_ID`: the licence key benefit's ID (optional; then keys of the store's other products don't unlock KITNAP).
    - `KITNAP_BUY_URL`: where **Buy KITNAP** goes (the website, or the product's Polar checkout link).
    - `KITNAP_ACCOUNT_URL`: the buyers' customer portal (`https://polar.sh/<your-organization>/portal`), for **Find my key** and **Your computers**.
    - `KITNAP_POLAR_API`: `https://api.polar.sh`, or `https://sandbox-api.polar.sh` for a sandbox test build.
+   - `KITNAP_POLAR_TRIAL_BENEFIT_ID`: optional, with the benefit ID above: the trial's licence key benefit.
+   - `KITNAP_TRIAL_URL`: where **Try it free** goes (`https://fortyvolts.com/try`).
 4. With a sandbox test purchase's key, `KitnapLicenceTest --live https://sandbox-api.polar.sh <organization-id> <key>` activates it on the real Polar, checks it and deactivates it again.
 
 ## Building it yourself
@@ -128,7 +132,7 @@ The plugins end up in `build/KITNAP_artefacts/Release/`. The build downloads ONN
 ./build/KitnapAnalyzerTest_artefacts/Release/KitnapAnalyzerTest --compare a.wav b.wav -40     # how far apart two stems are (fails above -40 dB)
 ```
 
-`KitnapLicenceTest` runs the licence logic against a pretend Polar: activating and each way it can fail (unknown key, both places taken, refunded, offline, a key for another product, expired), the stored licence (read back, copied to another computer, edited, another store), checking once a day, 30 days offline, the clock set back, a key turned off in Polar, and deactivating. With `--live <api> <organization-id> <key>` it does the real thing (see [Licence keys](#licence-keys)). On Linux, a build with a store set needs the libcurl headers (`sudo apt install libcurl4-openssl-dev`).
+`KitnapLicenceTest` runs the licence logic against a pretend Polar: activating and each way it can fail (unknown key, both places taken, refunded, offline, a key for another product, expired), a free trial (3 kits counted by Polar, used up, offline, a count set back by hand, a fresh install told otherwise by Polar), the stored licence (read back, copied to another computer, edited, another store), checking once a day, 30 days offline, the clock set back, a key turned off in Polar, and deactivating. With `--live <api> <organization-id> <key>` it does the real thing (see [Licence keys](#licence-keys)). On Linux, a build with a store set needs the libcurl headers (`sudo apt install libcurl4-openssl-dev`).
 
 On a Mac, `KITNAP_CPU_ONLY=1` runs the models on the CPU, `KITNAP_FORCE_GPU=1` on the GPU (without timing which is faster), and `KITNAP_ORT_LOG=1` shows ONNX Runtime's details (such as how much of each model Core ML takes on). CI separates and splits a few seconds of the synthetic beat both ways and checks the results match (GitHub's Mac runners have no real GPU, so there Core ML is slow and KITNAP picks the CPU by itself).
 

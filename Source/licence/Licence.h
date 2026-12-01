@@ -19,6 +19,8 @@ struct LicenceConfig
     juce::String apiBase;    // https://api.polar.sh, or https://sandbox-api.polar.sh to try things out
     juce::String buyUrl;     // where "Buy KITNAP" goes
     juce::String accountUrl; // the buyer's Polar customer portal: their key, and their computers
+    juce::String trialBenefitId; // optional: the free trial's licence key benefit (also accepted)
+    juce::String trialUrl;       // where "Try it free" goes: the website's trial page
 
     bool enabled() const { return organizationId.isNotEmpty(); }
     static LicenceConfig fromBuild();
@@ -55,11 +57,15 @@ private:
 // What is kept on this computer about its activation.
 struct LicenceRecord
 {
-    juce::String key, displayKey, activationId, label;
+    juce::String key, displayKey, activationId, label, benefitId;
     juce::Time checked;  // when Polar last said the key is good
     juce::Time lastSeen; // the latest time KITNAP ran with it: a clock set back shows up against this
+    // A free trial's key has a usage limit in Polar (say 3): every new kit uses one, counted by Polar.
+    int usage = 0, limitUsage = 0; // limitUsage 0: no limit, a bought licence
 
     bool valid() const { return key.isNotEmpty() && activationId.isNotEmpty(); }
+    bool isTrial() const { return limitUsage > 0; }
+    int kitsLeft() const { return std::max (0, limitUsage - usage); }
 };
 
 enum class LicenceState
@@ -68,6 +74,7 @@ enum class LicenceState
     none,       // not activated on this computer
     active,
     needsCheck, // activated, but not checked for too long (or the clock went back): go online once
+    trialOver,  // a free trial whose kits are all used
 };
 
 // The licence logic, without threads: every call that talks to Polar blocks until it has an answer.
@@ -93,6 +100,11 @@ public:
     enum class Check { good, removed, noAnswer };
     Check check (juce::Time now, juce::String& message);
 
+    // Before making a new kit. A bought licence just says yes; a free trial asks Polar to count the
+    // kit (which needs the internet), and says usedUp when there are none left.
+    enum class Use { ok, usedUp, noAnswer, removed };
+    Use useKit (juce::Time now, juce::String& message);
+
     // Notes that KITNAP ran now (see LicenceRecord::lastSeen).
     void seen (juce::Time now);
 
@@ -102,7 +114,10 @@ public:
 private:
     juce::var request (std::initializer_list<std::pair<const char*, juce::var>> fields) const;
     juce::String url (const char* action) const;
-    juce::String signature (const LicenceRecord&) const;
+    juce::String signature (const LicenceRecord&, bool firstVersion = false) const;
+    bool acceptsBenefit (const juce::String& benefitId) const;
+    juce::var validateRequest() const;
+    void takeUsage (const juce::var& licenceKey);
     void load();
     void save();
     void forget();
@@ -136,14 +151,18 @@ public:
     void deactivate();
     void checkNow();
 
+    // Before making a new kit: `done` is called on the message thread with true when it may go ahead
+    // (straight away for a bought licence; a trial kit is counted with Polar first).
+    void useKit (std::function<void (bool)> done);
+
    #if KITNAP_LICENCE_PREVIEW
     // For the screenshots only: pretend a key was activated, without asking anyone.
-    void previewActivate (const juce::String& displayKey, const juce::String& label);
+    void previewActivate (const juce::String& displayKey, const juce::String& label, int limitUsage = 0, int usage = 0);
    #endif
 
 private:
     void run() override;
-    void enqueue (std::function<void()> action);
+    bool enqueue (std::function<void()> action);
     void publish (const juce::String& message, bool failed);
 
     WebHttpClient http;

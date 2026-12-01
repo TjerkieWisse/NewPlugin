@@ -60,6 +60,9 @@ public:
     //==============================================================================
     // Message thread API used by the editor.
     void loadFile (const juce::File& file);
+    // Called (on the message thread) when a song can't be made into a kit because of the licence,
+    // e.g. a free trial with no kits left: the editor shows its licence panel.
+    std::function<void()> onLicenceNeeded;
     bool canLoad (const juce::File& file) const;
     const KitState& getKit() const { return kit; }
     float getProgress() const { return progress.load(); }

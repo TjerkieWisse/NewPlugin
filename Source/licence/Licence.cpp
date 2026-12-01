@@ -54,9 +54,10 @@ juce::var object (std::initializer_list<std::pair<const char*, juce::var>> field
 LicenceConfig LicenceConfig::fromBuild()
 {
    #if KITNAP_LICENCE_PREVIEW
-    return { "00000000-0000-0000-0000-000000000000", {}, {}, "https://polar.sh", "https://polar.sh" };
+    return { "00000000-0000-0000-0000-000000000000", {}, {}, "https://polar.sh", "https://polar.sh", {}, "https://fortyvolts.com/try" };
    #else
-    return { KITNAP_POLAR_ORGANIZATION_ID, KITNAP_POLAR_BENEFIT_ID, KITNAP_POLAR_API, KITNAP_BUY_URL, KITNAP_ACCOUNT_URL };
+    return { KITNAP_POLAR_ORGANIZATION_ID, KITNAP_POLAR_BENEFIT_ID, KITNAP_POLAR_API, KITNAP_BUY_URL, KITNAP_ACCOUNT_URL,
+             KITNAP_POLAR_TRIAL_BENEFIT_ID, KITNAP_TRIAL_URL };
    #endif
 }
 
@@ -109,6 +110,8 @@ LicenceState Licence::stateOf (const LicenceRecord& r, bool enabled, juce::Time 
         return LicenceState::off;
     if (! r.valid())
         return LicenceState::none;
+    if (r.isTrial() && r.kitsLeft() == 0)
+        return LicenceState::trialOver;
     const auto day = juce::RelativeTime::days (1);
     if (now < r.lastSeen - day || now < r.checked - day)
         return LicenceState::needsCheck; // the clock went back
@@ -144,6 +147,34 @@ juce::var Licence::request (std::initializer_list<std::pair<const char*, juce::v
     auto body = object (fields);
     body.getDynamicObject()->setProperty ("organization_id", cfg.organizationId);
     return body;
+}
+
+// With benefit IDs set, only keys of KITNAP's licence or its free trial count; without, any key of
+// the store does.
+bool Licence::acceptsBenefit (const juce::String& benefitId) const
+{
+    if (cfg.benefitId.isEmpty() && cfg.trialBenefitId.isEmpty())
+        return true;
+    return benefitId.isNotEmpty() && (benefitId == cfg.benefitId || benefitId == cfg.trialBenefitId);
+}
+
+// The validate request for this computer's activation.
+juce::var Licence::validateRequest() const
+{
+    auto body = request ({ { "key", rec.key },
+                           { "activation_id", rec.activationId },
+                           { "conditions", object ({ { "device", deviceTag() } }) } });
+    if ((cfg.benefitId.isNotEmpty() || cfg.trialBenefitId.isNotEmpty()) && rec.benefitId.isNotEmpty())
+        body.getDynamicObject()->setProperty ("benefit_id", rec.benefitId);
+    return body;
+}
+
+// How many kits a trial key has used, and may use, as Polar reports it.
+void Licence::takeUsage (const juce::var& licenceKey)
+{
+    const auto limit = licenceKey.getProperty ("limit_usage", {});
+    rec.limitUsage = limit.isInt() || limit.isInt64() || limit.isDouble() ? std::max (0, (int) limit) : 0;
+    rec.usage = std::max (0, (int) licenceKey.getProperty ("usage", 0));
 }
 
 juce::String Licence::activate (const juce::String& typed, juce::Time now)
@@ -192,7 +223,7 @@ juce::String Licence::activate (const juce::String& typed, juce::Time now)
     // Make sure it's a key for KITNAP, and a good one; if not, give the place back straight away.
     juce::String problem;
     const auto expires = parseTime (licenceKey.getProperty ("expires_at", {}));
-    if (cfg.benefitId.isNotEmpty() && licenceKey.getProperty ("benefit_id", {}).toString() != cfg.benefitId)
+    if (! acceptsBenefit (licenceKey.getProperty ("benefit_id", {}).toString()))
         problem = "That's a licence key for another product, not for KITNAP.";
     else if (licenceKey.getProperty ("status", "granted").toString() != "granted")
         problem = "This key can't be activated: it was refunded or turned off.";
@@ -211,9 +242,13 @@ juce::String Licence::activate (const juce::String& typed, juce::Time now)
         r.displayKey = "****-" + key.getLastCharacters (6);
     r.activationId = activationId;
     r.label = reply.json.getProperty ("label", label).toString();
+    r.benefitId = licenceKey.getProperty ("benefit_id", {}).toString();
     r.checked = r.lastSeen = now;
     rec = r;
+    takeUsage (licenceKey);
     save();
+    if (rec.isTrial() && rec.kitsLeft() == 0)
+        return "This trial key's " + juce::String (rec.limitUsage) + " kits are already used up. Buy KITNAP to keep making kits.";
     return {};
 }
 
@@ -241,12 +276,7 @@ Licence::Check Licence::check (juce::Time now, juce::String& message)
     if (! rec.valid() || cfg.apiBase.isEmpty())
         return Check::noAnswer;
 
-    auto body = request ({ { "key", rec.key },
-                           { "activation_id", rec.activationId },
-                           { "conditions", object ({ { "device", deviceTag() } }) } });
-    if (cfg.benefitId.isNotEmpty())
-        body.getDynamicObject()->setProperty ("benefit_id", cfg.benefitId);
-    const auto reply = http.post (url ("validate"), body);
+    const auto reply = http.post (url ("validate"), validateRequest());
 
     if (reply.status == 200)
     {
@@ -255,6 +285,7 @@ Licence::Check Licence::check (juce::Time now, juce::String& message)
         if (granted && ! (expires.toMilliseconds() > 0 && expires < now))
         {
             rec.checked = rec.lastSeen = now;
+            takeUsage (reply.json);
             save();
             return Check::good;
         }
@@ -273,6 +304,51 @@ Licence::Check Licence::check (juce::Time now, juce::String& message)
     return Check::removed;
 }
 
+Licence::Use Licence::useKit (juce::Time now, juce::String& message)
+{
+    message = {};
+    if (! rec.valid())
+        return Use::removed;
+    if (! rec.isTrial())
+        return Use::ok;
+
+    const auto usedUp = "Your free trial's " + juce::String (rec.limitUsage) + " kits are used up. Buy KITNAP to keep "
+                        "making kits; the kits you made are yours to keep.";
+    if (rec.kitsLeft() == 0)
+    {
+        message = usedUp;
+        return Use::usedUp;
+    }
+
+    auto body = validateRequest();
+    body.getDynamicObject()->setProperty ("increment_usage", 1);
+    const auto reply = http.post (url ("validate"), body);
+    switch (reply.status)
+    {
+        case 200:
+            rec.checked = rec.lastSeen = now;
+            takeUsage (reply.json);
+            save();
+            return Use::ok;
+        case 400: // the increment is more than what's left
+            rec.usage = rec.limitUsage;
+            save();
+            message = usedUp;
+            return Use::usedUp;
+        case 403:
+        case 404:
+            forget();
+            message = "This trial key isn't valid any more. Enter a licence key to keep making kits.";
+            return Use::removed;
+        case 0:
+            message = "Making a trial kit needs the internet: KITNAP counts it with the licence server. Connect and try again.";
+            return Use::noAnswer;
+        default:
+            message = serverProblem (reply.status);
+            return Use::noAnswer;
+    }
+}
+
 void Licence::seen (juce::Time now)
 {
     if (rec.valid() && now > rec.lastSeen)
@@ -285,12 +361,14 @@ void Licence::seen (juce::Time now)
 //==============================================================================
 // The file is plain JSON with a signature over its contents, this computer and the store: edited by
 // hand, or copied to another computer, it no longer counts.
-juce::String Licence::signature (const LicenceRecord& r) const
+juce::String Licence::signature (const LicenceRecord& r, bool firstVersion) const
 {
-    const auto text = juce::StringArray { "kitnap-licence-1", cfg.organizationId, device, r.key, r.displayKey, r.activationId,
-                                          r.label, juce::String (r.checked.toMilliseconds()), juce::String (r.lastSeen.toMilliseconds()) }
-                          .joinIntoString ("\n");
-    return juce::SHA256 (text.toUTF8()).toHexString();
+    juce::StringArray fields { firstVersion ? "kitnap-licence-1" : "kitnap-licence-2", cfg.organizationId, device, r.key,
+                               r.displayKey, r.activationId, r.label, juce::String (r.checked.toMilliseconds()),
+                               juce::String (r.lastSeen.toMilliseconds()) };
+    if (! firstVersion)
+        fields.addArray (juce::StringArray { r.benefitId, juce::String (r.usage), juce::String (r.limitUsage) });
+    return juce::SHA256 (fields.joinIntoString ("\n").toUTF8()).toHexString();
 }
 
 void Licence::load()
@@ -309,7 +387,13 @@ void Licence::load()
     r.label = json.getProperty ("label", {}).toString();
     r.checked = juce::Time ((juce::int64) json.getProperty ("checked", 0));
     r.lastSeen = juce::Time ((juce::int64) json.getProperty ("lastSeen", 0));
-    if (json.getProperty ("signature", {}).toString() == signature (r))
+    r.benefitId = json.getProperty ("benefit", {}).toString();
+    r.usage = (int) json.getProperty ("usage", 0);
+    r.limitUsage = (int) json.getProperty ("limitUsage", 0);
+    const auto stored = json.getProperty ("signature", {}).toString();
+    // Activations from before trials (first version) have no benefit or usage, and are bought licences.
+    const bool firstVersion = ! json.hasProperty ("usage") && stored == signature (r, true);
+    if (stored == signature (r) || firstVersion)
         rec = r;
 }
 
@@ -322,6 +406,9 @@ void Licence::save()
                           { "label", rec.label },
                           { "checked", rec.checked.toMilliseconds() },
                           { "lastSeen", rec.lastSeen.toMilliseconds() },
+                          { "benefit", rec.benefitId },
+                          { "usage", rec.usage },
+                          { "limitUsage", rec.limitUsage },
                           { "signature", signature (rec) } });
     file.getParentDirectory().createDirectory();
     file.replaceWithText (juce::JSON::toString (json));
@@ -430,13 +517,15 @@ void LicenceService::publish (const juce::String& text, bool didFail)
     sendChangeMessage();
 }
 
-void LicenceService::enqueue (std::function<void()> action)
+bool LicenceService::enqueue (std::function<void()> action)
 {
+    bool queued = false;
     {
         const juce::ScopedLock sl (lock);
         if (isThreadRunning())
         {
             queue.push_back (std::move (action));
+            queued = true;
             busy = true;
             lastMessage = {};
             failed = false;
@@ -449,6 +538,7 @@ void LicenceService::enqueue (std::function<void()> action)
     }
     sendChangeMessage();
     notify();
+    return queued;
 }
 
 void LicenceService::activate (const juce::String& key)
@@ -470,6 +560,31 @@ void LicenceService::deactivate()
                                    : problem,
                  problem.isNotEmpty());
     });
+}
+
+void LicenceService::useKit (std::function<void (bool)> done)
+{
+    if (! record().isTrial())
+    {
+        done (canMakeKits());
+        return;
+    }
+    const bool queued = enqueue ([this, done]
+    {
+        juce::String text;
+        const auto result = licence.useKit (juce::Time::getCurrentTime(), text);
+        const bool ok = result == Licence::Use::ok;
+        if (ok)
+        {
+            const auto left = licence.record().kitsLeft();
+            text = left == 1 ? juce::String ("1 free kit left in your trial.")
+                             : juce::String (left) + " free kits left in your trial.";
+        }
+        publish (text, ! ok);
+        juce::MessageManager::callAsync ([done, ok] { done (ok); });
+    });
+    if (! queued)
+        done (false);
 }
 
 void LicenceService::checkNow()
@@ -523,7 +638,7 @@ void LicenceService::run()
 }
 
 #if KITNAP_LICENCE_PREVIEW
-void LicenceService::previewActivate (const juce::String& displayKey, const juce::String& label)
+void LicenceService::previewActivate (const juce::String& displayKey, const juce::String& label, int limitUsage, int usage)
 {
     {
         const juce::ScopedLock sl (lock);
@@ -531,6 +646,8 @@ void LicenceService::previewActivate (const juce::String& displayKey, const juce
         shown.displayKey = displayKey;
         shown.label = label;
         shown.checked = shown.lastSeen = juce::Time::getCurrentTime() - juce::RelativeTime::hours (3);
+        shown.limitUsage = limitUsage;
+        shown.usage = usage;
         lastMessage = {};
         failed = false;
     }

@@ -24,12 +24,16 @@ option(KITNAP_BUILD_SCREENSHOT "Build the UI screenshot tool (Linux, needs a dis
 #   KITNAP_POLAR_API              https://api.polar.sh, or https://sandbox-api.polar.sh to try with test keys
 #   KITNAP_BUY_URL                where "Buy KITNAP" goes (the website, or a Polar checkout link)
 #   KITNAP_ACCOUNT_URL            the buyers' Polar customer portal, where their key and computers are
+#   KITNAP_POLAR_TRIAL_BENEFIT_ID optional: the free trial's licence key benefit (with the one above)
+#   KITNAP_TRIAL_URL              where "Try it free" goes: the website's trial page
 foreach(_setting IN ITEMS
         "KITNAP_POLAR_ORGANIZATION_ID=93492df4-98df-4443-9d19-0f12e9c44706"
         "KITNAP_POLAR_BENEFIT_ID="
         "KITNAP_POLAR_API=https://sandbox-api.polar.sh"
         "KITNAP_BUY_URL=https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_XLB7dCxip7oOCtrvBeixUavSc4UmI2pWgbo0R00mvXg/redirect"
-        "KITNAP_ACCOUNT_URL=https://sandbox.polar.sh/fortyvolts/portal")
+        "KITNAP_ACCOUNT_URL=https://sandbox.polar.sh/fortyvolts/portal"
+        "KITNAP_POLAR_TRIAL_BENEFIT_ID="
+        "KITNAP_TRIAL_URL=https://fortyvolts.com/try")
     string(FIND "${_setting}" "=" _eq)
     string(SUBSTRING "${_setting}" 0 ${_eq} _name)
     math(EXPR _eq "${_eq} + 1")
@@ -40,7 +44,7 @@ foreach(_setting IN ITEMS
 endforeach()
 string(REPEAT "[0-9a-fA-F]" 4 _hex4) # (CMake's regular expressions can't count)
 set(_uuid "^${_hex4}${_hex4}-${_hex4}-${_hex4}-${_hex4}-${_hex4}${_hex4}${_hex4}$")
-foreach(_id IN ITEMS KITNAP_POLAR_ORGANIZATION_ID KITNAP_POLAR_BENEFIT_ID)
+foreach(_id IN ITEMS KITNAP_POLAR_ORGANIZATION_ID KITNAP_POLAR_BENEFIT_ID KITNAP_POLAR_TRIAL_BENEFIT_ID)
     if(${_id} AND NOT ${_id} MATCHES "${_uuid}")
         message(FATAL_ERROR "${_id} should look like 1dbfc517-0bbf-4301-9ba8-555ca42b9737, not \"${${_id}}\"")
     endif()

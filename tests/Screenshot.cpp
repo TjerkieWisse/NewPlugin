@@ -50,6 +50,13 @@ int main (int argc, char** argv)
     processor->loadFile (audio);
     std::cout << "Loading a song before activating: " << (processor->getKit().status == KitState::Status::empty ? "refused" : "STARTED")
               << "\n";
+    // A free trial with two of its three kits left, and one that's used up.
+    licence->previewActivate ("****-71C2F0", "Studio Mac", 3, 1);
+    pump (100);
+    snap (*editor, out.getChildFile ("0-licence-trial.png"));
+    licence->previewActivate ("****-71C2F0", "Studio Mac", 3, 3);
+    pump (100);
+    snap (*editor, out.getChildFile ("0-licence-trial-over.png"));
     licence->previewActivate ("****-E304DA", "Studio Mac");
     pump (100);
     snap (*editor, out.getChildFile ("0-licence-active.png"));

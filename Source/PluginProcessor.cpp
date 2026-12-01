@@ -255,8 +255,26 @@ void KitnapAudioProcessor::loadFile (const juce::File& file)
 {
     // Making a new kit needs the licence; kits already in a project always open and play.
     if (! licence->canMakeKits())
+    {
+        if (onLicenceNeeded != nullptr)
+            onLicenceNeeded();
         return;
-    startAnalysis (file, {});
+    }
+    // A free trial's kit is counted with Polar first (not when the AI can't run: that only shows why).
+    if (! licence->record().isTrial() || ! isAIAvailable())
+    {
+        startAnalysis (file, {});
+        return;
+    }
+    licence->useKit ([safeThis = juce::WeakReference<KitnapAudioProcessor> (this), file] (bool ok)
+    {
+        if (safeThis == nullptr)
+            return;
+        if (ok)
+            safeThis->startAnalysis (file, {});
+        else if (safeThis->onLicenceNeeded != nullptr)
+            safeThis->onLicenceNeeded();
+    });
 }
 
 void KitnapAudioProcessor::startAnalysis (const juce::File& file, std::array<int, numDrumClasses> selection)

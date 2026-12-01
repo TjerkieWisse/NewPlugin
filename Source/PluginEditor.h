@@ -39,6 +39,7 @@ private:
     void refreshPads();
     void browseForFile();
     bool licensedOrAsk();
+    void updateLicenceButton();
     void exportKit();
     void dragPadOut (int pad);
     void paintBackground (juce::Graphics&);

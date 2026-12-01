@@ -95,7 +95,7 @@ inline void writeHeader (uint8_t header[headerSize], const uint8_t key[32], cons
 {
     std::memcpy (header, magic, sizeof (magic));
     std::memcpy (header + sizeof (magic), nonce, nonceSize);
-    for (int i = 0; i < 8; ++i)
+    for (size_t i = 0; i < 8; ++i)
         header[sizeof (magic) + nonceSize + i] = (uint8_t) (modelSize >> (8 * i));
     uint8_t* check = header + headerSize - checkSize;
     std::memset (check, 0, checkSize);
@@ -110,7 +110,7 @@ inline bool decrypt (uint8_t* data, size_t size, const uint8_t key[32], size_t& 
         return false;
     const uint8_t* nonce = data + sizeof (magic);
     uint64_t length = 0;
-    for (int i = 0; i < 8; ++i)
+    for (size_t i = 0; i < 8; ++i)
         length |= (uint64_t) data[sizeof (magic) + nonceSize + i] << (8 * i);
     if (length != size - headerSize)
         return false;

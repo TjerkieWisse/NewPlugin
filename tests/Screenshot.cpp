@@ -25,12 +25,58 @@ void pump (int ms)
 }
 } // namespace
 
+// --stress <audio-file> <drops>: drops the file on the editor again and again while it's being
+// analysed (every few seconds, mid AI run), then lets the last one finish.
+int stress (const juce::File& audio, int drops)
+{
+    auto processor = std::make_unique<KitnapAudioProcessor>();
+    processor->prepareToPlay (44100.0, 512);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (processor->createEditor());
+    juce::SharedResourcePointer<kitnap::LicenceService> licence;
+    licence->previewActivate ("****-E304DA", "Studio Mac");
+    for (int i = 0; i < drops; ++i)
+    {
+        const auto dropped = juce::Time::getMillisecondCounter();
+        processor->loadFile (audio);
+        if (i % 2 == 0)
+        {
+            pump (1500 + (i % 3) * 2500); // early: while the model loads
+        }
+        else
+        {
+            // Late: in the middle of a model run (the separation is past its first chunk).
+            while (processor->getProgress() < 0.12f && juce::Time::getMillisecondCounter() - dropped < 300000)
+                pump (20);
+            pump (700);
+        }
+        std::cout << "drop " << i + 1 << " after " << (juce::Time::getMillisecondCounter() - dropped) / 1000.0
+                  << " s, progress " << juce::roundToInt (processor->getProgress() * 100) << "%\n" << std::flush;
+    }
+    const auto started = juce::Time::getMillisecondCounter();
+    while (processor->getKit().status == KitState::Status::analysing && juce::Time::getMillisecondCounter() - started < 600000)
+        pump (50);
+    std::cout << "Last one: " << processor->getKit().message << "\n";
+
+    // Closing KITNAP in the middle of a model run: it stops within moments.
+    processor->loadFile (audio);
+    while (processor->getProgress() < 0.12f)
+        pump (20);
+    pump (700);
+    const auto closing = juce::Time::getMillisecondCounterHiRes();
+    editor.reset();
+    processor.reset();
+    std::cout << "Closed mid-analysis in " << juce::roundToInt (juce::Time::getMillisecondCounterHiRes() - closing) << " ms\n";
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     if (argc < 3)
         return 1;
 
     juce::ScopedJuceInitialiser_GUI gui;
+    if (juce::String (argv[1]) == "--stress" && argc >= 4)
+        return stress (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), juce::String (argv[3]).getIntValue());
     const auto cwd = juce::File::getCurrentWorkingDirectory();
     const auto audio = cwd.getChildFile (argv[1]);
     const auto out = cwd.getChildFile (argv[2]);

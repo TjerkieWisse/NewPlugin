@@ -2,7 +2,9 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
+#include <atomic>
 #include <functional>
+#include <mutex>
 #include <vector>
 
 namespace kitnap
@@ -28,12 +30,33 @@ public:
     // Where the last model run happened: "Core ML (GPU)" on a Mac, otherwise "CPU".
     static juce::String backend();
 
+    // Lets another thread stop separate() or split() within moments, even in the middle of a model
+    // run (shouldCancel is only asked between chunks, and one chunk can take many seconds). A thread
+    // running a model must never be killed: that leaves ONNX Runtime broken.
+    class Stopper
+    {
+    public:
+        void stop();
+        bool stopped() const noexcept { return flag.load(); }
+
+        // For the model runs: registers a run (its OrtRunOptions) that stop() ends. False when
+        // already stopped.
+        bool begin (const void* ortApi, void* runOptions);
+        void end (void* runOptions);
+
+    private:
+        std::atomic<bool> flag { false };
+        std::mutex lock;
+        std::vector<void*> running;
+        const void* api = nullptr;
+    };
+
     // Returns the drum stem at modelSampleRate (stereo), or an empty buffer on failure or cancel.
     // progress receives 0..1. Runs on the calling thread and takes a few minutes for a full song.
     static juce::AudioBuffer<float> separate (const juce::AudioBuffer<float>& source, double sampleRate,
                                               const std::function<void (float)>& progress,
                                               const std::function<bool()>& shouldCancel,
-                                              juce::String& error);
+                                              juce::String& error, Stopper* stopper = nullptr);
 
     // The second model splits the drum stem into its parts, in this order.
     enum class DrumPart { kick, snare, toms, hihat, cymbals };
@@ -46,6 +69,6 @@ public:
                                                         const std::vector<DrumPart>& wanted,
                                                         const std::function<void (float)>& progress,
                                                         const std::function<bool()>& shouldCancel,
-                                                        juce::String& error);
+                                                        juce::String& error, Stopper* stopper = nullptr);
 };
 } // namespace kitnap

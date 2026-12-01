@@ -93,6 +93,7 @@ private:
     void applyAnalysis (std::unique_ptr<AnalysisOutput> output);
     void startAnalysis (const juce::File& file, std::array<int, kitnap::numDrumClasses> selection);
     void applySelectionToSampler();
+    void stopJobAndWait();
     void retire (const kitnap::SamplePtr& sample);
 
     juce::SharedResourcePointer<kitnap::LicenceService> licence;
@@ -100,6 +101,12 @@ private:
     kitnap::KitSampler sampler;
     KitState kit;
     std::unique_ptr<AnalysisJob> job;
+    struct PendingSong
+    {
+        juce::File file;
+        std::array<int, kitnap::numDrumClasses> selection;
+    };
+    std::unique_ptr<PendingSong> pending; // dropped while another song was still being analysed
     std::atomic<float> progress { 0.0f };
     std::atomic<int> stage { 0 };
 

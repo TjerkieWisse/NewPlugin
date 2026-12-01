@@ -289,6 +289,7 @@ struct Session
     size_t inputSize = 0, outputSize = 0; // floats per run
 
     bool onGpu = false;
+    DrumSeparator::Stopper* stopper = nullptr; // ends a run from another thread
 
     // On a Mac the models can run on the GPU through Core ML, in 32-bit floats like on the CPU (the
     // Neural Engine would only do 16 bits). Whether that's faster depends on the Mac and the model,
@@ -433,6 +434,7 @@ struct Session
             auto timeRuns = [&] (bool gpu, int runs)
             {
                 Session test (api);
+                test.stopper = stopper;
                 juce::String ignored;
                 if (! test.openWith (env, model, gpu, ignored))
                     return -1.0;
@@ -450,6 +452,8 @@ struct Session
             };
             const auto gpu = timeRuns (true, 2);
             const auto cpu = timeRuns (false, 1);
+            if (stopper != nullptr && stopper->stopped())
+                return false; // cut short: time it properly next time
             const bool faster = gpu > 0.0 && (cpu < 0.0 || gpu < 0.9 * cpu);
             words = juce::StringArray (juce::String (faster ? "gpu" : "cpu"), juce::String (gpu, 2), juce::String (cpu, 2));
             record.replaceWithText (words.joinIntoString (" "));
@@ -484,9 +488,28 @@ struct Session
                                                               ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &in), error))
             return false;
 
+        // Registered with the stopper, so another thread can end this run.
+        OrtRunOptions* runOptions = nullptr;
+        if (stopper != nullptr)
+        {
+            if (failed (api, api->CreateRunOptions (&runOptions), error) || ! stopper->begin (api, runOptions))
+            {
+                if (runOptions != nullptr)
+                    api->ReleaseRunOptions (runOptions);
+                api->ReleaseValue (in);
+                if (error.isEmpty())
+                    error = "Stopped";
+                return false;
+            }
+        }
         const char* inNames[] { inputName };
         const char* outNames[] { outputName };
-        const bool ok = ! failed (api, api->Run (session, nullptr, inNames, &in, 1, outNames, 1, &out), error);
+        const bool ok = ! failed (api, api->Run (session, runOptions, inNames, &in, 1, outNames, 1, &out), error);
+        if (runOptions != nullptr)
+        {
+            stopper->end (runOptions);
+            api->ReleaseRunOptions (runOptions);
+        }
         api->ReleaseValue (in);
         if (! ok)
             return false;
@@ -629,6 +652,34 @@ bool DrumSeparator::isAvailable()
     return unavailableReason().isEmpty();
 }
 
+void DrumSeparator::Stopper::stop()
+{
+    const std::lock_guard<std::mutex> l (lock);
+    flag = true;
+   #if KITNAP_HAS_ONNX
+    const auto* ort = static_cast<const OrtApi*> (api);
+    for (auto* options : running)
+        if (auto* status = ort->RunOptionsSetTerminate (static_cast<OrtRunOptions*> (options)))
+            ort->ReleaseStatus (status);
+   #endif
+}
+
+bool DrumSeparator::Stopper::begin (const void* ortApi, void* runOptions)
+{
+    const std::lock_guard<std::mutex> l (lock);
+    if (flag)
+        return false;
+    api = ortApi;
+    running.push_back (runOptions);
+    return true;
+}
+
+void DrumSeparator::Stopper::end (void* runOptions)
+{
+    const std::lock_guard<std::mutex> l (lock);
+    running.erase (std::remove (running.begin(), running.end(), runOptions), running.end());
+}
+
 juce::String DrumSeparator::backend()
 {
     const juce::SpinLock::ScopedLockType lock (backendLock);
@@ -652,7 +703,7 @@ juce::String DrumSeparator::unavailableReason()
 juce::AudioBuffer<float> DrumSeparator::separate (const juce::AudioBuffer<float>& source, double sampleRate,
                                                   const std::function<void (float)>& progress,
                                                   const std::function<bool()>& shouldCancel,
-                                                  juce::String& error)
+                                                  juce::String& error, Stopper* stopper)
 {
    #if KITNAP_HAS_ONNX
     error = unavailableReason();
@@ -665,6 +716,7 @@ juce::AudioBuffer<float> DrumSeparator::separate (const juce::AudioBuffer<float>
     {
         auto& runtime = Runtime::get();
         Session session (runtime.api);
+        session.stopper = stopper;
         if (! session.open (runtime.env, findModel (drumsModel), allowGpu, error))
             return {};
         onGpu = session.onGpu;
@@ -687,11 +739,11 @@ juce::AudioBuffer<float> DrumSeparator::separate (const juce::AudioBuffer<float>
 
     // If the GPU fails along the way, the CPU does it all again.
     auto drums = attempt (true);
-    if (drums.getNumSamples() == 0 && onGpu && ! (shouldCancel && shouldCancel()))
+    if (drums.getNumSamples() == 0 && onGpu && ! (shouldCancel && shouldCancel()) && ! (stopper && stopper->stopped()))
         drums = attempt (false);
     return drums;
    #else
-    juce::ignoreUnused (source, sampleRate, progress, shouldCancel);
+    juce::ignoreUnused (source, sampleRate, progress, shouldCancel, stopper);
     error = unavailableReason();
     return {};
    #endif
@@ -701,7 +753,7 @@ std::vector<juce::AudioBuffer<float>> DrumSeparator::split (const juce::AudioBuf
                                                             const std::vector<DrumPart>& wanted,
                                                             const std::function<void (float)>& progress,
                                                             const std::function<bool()>& shouldCancel,
-                                                            juce::String& error)
+                                                            juce::String& error, Stopper* stopper)
 {
    #if KITNAP_HAS_ONNX
     error = unavailableReason();
@@ -716,6 +768,7 @@ std::vector<juce::AudioBuffer<float>> DrumSeparator::split (const juce::AudioBuf
     {
         auto& runtime = Runtime::get();
         Session session (runtime.api);
+        session.stopper = stopper;
         if (! session.open (runtime.env, findModel (splitModel), allowGpu, error))
             return {};
         onGpu = session.onGpu;
@@ -735,11 +788,11 @@ std::vector<juce::AudioBuffer<float>> DrumSeparator::split (const juce::AudioBuf
 
     // If the GPU fails along the way, the CPU does it all again.
     auto result = attempt (true);
-    if (result.empty() && onGpu && ! (shouldCancel && shouldCancel()))
+    if (result.empty() && onGpu && ! (shouldCancel && shouldCancel()) && ! (stopper && stopper->stopped()))
         result = attempt (false);
     return result;
    #else
-    juce::ignoreUnused (drums, wanted, progress, shouldCancel);
+    juce::ignoreUnused (drums, wanted, progress, shouldCancel, stopper);
     error = "Built without AI separation";
     return {};
    #endif

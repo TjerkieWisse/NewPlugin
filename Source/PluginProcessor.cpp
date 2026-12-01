@@ -152,7 +152,7 @@ public:
         juce::String error;
         const auto drums = DrumSeparator::separate (joined, reader->sampleRate,
                                                     [this] (float p) { progress.store (separateEnd * p); },
-                                                    cancel, error);
+                                                    cancel, error, &stopper);
         if (threadShouldExit())
             return;
         if (drums.getNumSamples() == 0)
@@ -166,7 +166,7 @@ public:
                                                           DrumSeparator::DrumPart::toms, DrumSeparator::DrumPart::hihat,
                                                           DrumSeparator::DrumPart::cymbals },
                                                  [this] (float p) { progress.store (separateEnd + (splitEnd - separateEnd) * p); },
-                                                 cancel, error);
+                                                 cancel, error, &stopper);
         if (threadShouldExit())
             return;
         if ((int) parts.size() != numSplitParts)
@@ -185,10 +185,19 @@ public:
         output->ok = ! threadShouldExit();
     }
 
+    // Asks the job to stop, ending a model run in progress within moments (from any thread). The
+    // thread is never killed: wait for it with waitForThreadToExit.
+    void stop()
+    {
+        signalThreadShouldExit();
+        stopper.stop();
+    }
+
     std::unique_ptr<AnalysisOutput> output;
     std::atomic<bool> overviewReady { false };
 
 private:
+    DrumSeparator::Stopper stopper;
     juce::AudioFormatManager& formats;
     std::atomic<float>& progress;
     std::atomic<int>& stage;
@@ -207,8 +216,20 @@ KitnapAudioProcessor::KitnapAudioProcessor()
 KitnapAudioProcessor::~KitnapAudioProcessor()
 {
     stopTimer();
+    stopJobAndWait();
+}
+
+// A thread running a model is never killed (that leaves ONNX Runtime broken and crashes later):
+// it's asked to stop, which ends its model run within moments, and then waited for.
+void KitnapAudioProcessor::stopJobAndWait()
+{
+    pending.reset();
     if (job != nullptr)
-        job->stopThread (4000);
+    {
+        job->stop();
+        job->waitForThreadToExit (-1);
+        job.reset();
+    }
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout KitnapAudioProcessor::createLayout()
@@ -279,9 +300,6 @@ void KitnapAudioProcessor::loadFile (const juce::File& file)
 
 void KitnapAudioProcessor::startAnalysis (const juce::File& file, std::array<int, numDrumClasses> selection)
 {
-    if (job != nullptr)
-        job->stopThread (4000);
-
     progress.store (0.0f);
     stage.store ((int) KitState::Stage::reading);
     kit.status = KitState::Status::analysing;
@@ -300,6 +318,16 @@ void KitnapAudioProcessor::startAnalysis (const juce::File& file, std::array<int
         return;
     }
 
+    if (job != nullptr)
+    {
+        // Still busy with another song: stop that one, and start this one once it has stopped (see
+        // timerCallback). A song dropped meanwhile replaces this one.
+        job->stop();
+        pending = std::make_unique<PendingSong> (PendingSong { file, selection });
+        sendChangeMessage();
+        return;
+    }
+    pending.reset();
     job = std::make_unique<AnalysisJob> (formatManager, file, progress, stage, selection);
     job->startThread();
     sendChangeMessage();
@@ -308,7 +336,7 @@ void KitnapAudioProcessor::startAnalysis (const juce::File& file, std::array<int
 void KitnapAudioProcessor::timerCallback()
 {
     // Show the waveform as soon as the file is read. The job doesn't touch it after setting the flag.
-    if (job != nullptr && job->overviewReady.load() && kit.overview.empty() && job->output != nullptr)
+    if (job != nullptr && pending == nullptr && job->overviewReady.load() && kit.overview.empty() && job->output != nullptr)
     {
         kit.overview = job->output->overview;
         kit.sourceLengthSeconds = job->output->lengthSeconds;
@@ -319,8 +347,17 @@ void KitnapAudioProcessor::timerCallback()
     {
         auto output = std::move (job->output);
         job.reset();
-        if (output != nullptr)
+        if (pending != nullptr)
+        {
+            // The stopped job's song was replaced: start the new one, drop what the old one made.
+            const auto next = *pending;
+            pending.reset();
+            startAnalysis (next.file, next.selection);
+        }
+        else if (output != nullptr)
+        {
             applyAnalysis (std::move (output));
+        }
     }
 
     retired.erase (std::remove_if (retired.begin(), retired.end(), [] (auto& s) { return s.use_count() <= 1; }),
@@ -511,9 +548,7 @@ void KitnapAudioProcessor::setStateInformation (const void* data, int sizeInByte
             return;
         }
 
-        if (job != nullptr)
-            job->stopThread (4000);
-        job.reset();
+        stopJobAndWait();
 
         for (int pad = 0; pad < numDrumClasses; ++pad)
         {

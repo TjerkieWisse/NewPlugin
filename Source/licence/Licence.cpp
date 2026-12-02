@@ -202,8 +202,8 @@ juce::String Licence::activate (const juce::String& typed, juce::Time now)
         {
             const auto detail = detailOf (reply.json);
             if (detail.containsIgnoreCase ("limit"))
-                return "This key is already activated on two computers. Deactivate it on one of them first: "
-                       "in KITNAP there (Licence, then Deactivate), or in your account.";
+                return "This key is already activated on as many computers as it allows (two for a licence, one "
+                       "for a free trial). Deactivate it on another computer first: in KITNAP there, or in your account.";
             return "This key can't be activated: it was refunded, turned off or has expired."
                  + (detail.isNotEmpty() ? " (" + detail + ")" : juce::String());
         }

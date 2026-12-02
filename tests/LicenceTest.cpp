@@ -143,7 +143,7 @@ int main (int argc, char** argv)
 
         const std::pair<HttpReply, const char*> failing[] {
             { reply (404, R"({"error":"ResourceNotFound","detail":"Not found"})"), "wasn't found" },
-            { reply (403, R"({"error":"NotPermitted","detail":"License key activation limit already reached"})"), "two computers" },
+            { reply (403, R"({"error":"NotPermitted","detail":"License key activation limit already reached"})"), "as many computers" },
             { reply (403, R"({"error":"NotPermitted","detail":"License key is no longer active."})"), "refunded" },
             { reply (422, R"({"detail":[{"loc":["body","key"],"msg":"Field required","type":"missing"}]})"), "doesn't look like" },
             { reply (0), "Can't reach" },

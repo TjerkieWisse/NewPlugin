@@ -3,12 +3,6 @@ KITNAP - credits and licences
 
 KITNAP is made by FortyVolts, with thanks to:
 
-Drum separation model
-  BS-RoFormer (4 stems) by Roman Solovyev (ZFTurbo), from
-  Music-Source-Separation-Training,
-  https://github.com/ZFTurbo/Music-Source-Separation-Training
-  Network code: BS-RoFormer by Phil Wang, https://github.com/lucidrains/BS-RoFormer
-
 Drum split model
   KITNAP's own (MDX23C, after ZFTurbo's implementation), trained on examples
   made from:
@@ -31,16 +25,22 @@ Fonts
   Michroma (Copyright 2011 The Michroma Project Authors), Geist and Geist Mono
   (Copyright 2024 The Geist Project Authors): SIL Open Font License 1.1
 
+Drum separation model
+  BS-RoFormer (4 stems) by Roman Solovyev (ZFTurbo), from
+  Music-Source-Separation-Training,
+  https://github.com/ZFTurbo/Music-Source-Separation-Training
+  Network code: BS-RoFormer by Phil Wang, https://github.com/lucidrains/BS-RoFormer
+
 
 Licences
 ========
 
-MIT License: Music-Source-Separation-Training, BS-RoFormer, ONNX Runtime
+MIT License: ONNX Runtime, BS-RoFormer, Music-Source-Separation-Training
 ------------------------------------------------------------------------
 
-Copyright (c) 2024 Roman Solovyev (ZFTurbo)
-Copyright (c) 2023 Phil Wang
 Copyright (c) Microsoft Corporation
+Copyright (c) 2023 Phil Wang
+Copyright (c) 2024 Roman Solovyev (ZFTurbo)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -15,11 +15,16 @@ updates the site.
 `tools/make_web_demo.sh <song> <id> "<title>" ["<credit>"] [start] [seconds]` (it runs the plugin's
 pipeline and writes `demos/<id>/`). The test beat in there is a placeholder.
 
+**Test links (Polar sandbox, for trying the flow; never on the public pages):**
+- KITNAP: https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_XLB7dCxip7oOCtrvBeixUavSc4UmI2pWgbo0R00mvXg/redirect
+- KITNAP Trial: https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_Lv8bXWgSaEEIJtPrF6lhvmsOh5GdjsoB4GpTt40xtFc/redirect
+
 **Before launch:**
 - Each `href="#buy"` with class `buy-link` gets the live Polar checkout link, and the price card's
   "launching soon" line and "Tell me when it launches" button become a Buy button (€49 / $49).
 - `thanks.html`: the installers' download links (`#download-mac`, `#download-windows`) and the live customer portal (`#account`).
-- `try.html`: the KITNAP Trial product's checkout link (`#trial-key`) and the download links.
+- `try.html`: the "Get a trial key" button becomes a link to the live KITNAP Trial checkout link, the
+  download buttons links to the installers (both are `disabled` until then), and the launch note goes.
 - Replace the test-beat demo with real tracks.
 - Have a lawyer read the FAQ answer about using the sounds in releases.
 

@@ -228,3 +228,7 @@ footer nav a:hover { color: var(--ink); }
 .buy .try-line { margin-top: 16px; font-size: 15px; color: var(--ink-2); }
 
 .trial-notes { margin-top: 48px; }
+
+/* Before launch: shown, not clickable. */
+.button.disabled { opacity: 0.35; pointer-events: none; }
+.launch-note { margin-top: 18px; }

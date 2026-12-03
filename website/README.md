@@ -26,6 +26,7 @@ pipeline and writes `demos/<id>/`). The test beat in there is a placeholder.
 - `try.html`: the "Get a trial key" button becomes a link to the live KITNAP Trial checkout link, the
   download buttons links to the installers (both are `disabled` until then), and the launch note goes.
 - Replace the test-beat demo with real tracks.
-- Have a lawyer read the FAQ answer about using the sounds in releases.
+- Have a lawyer read `terms.html`, `privacy.html` and `refunds.html` (drafts) and the FAQ answer about
+  using the sounds in releases, and add the business's KvK number and address under "Who we are".
 
 To preview: `python3 -m http.server --directory website`, then open http://localhost:8000.

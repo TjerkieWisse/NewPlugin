@@ -232,3 +232,12 @@ footer nav a:hover { color: var(--ink); }
 /* Before launch: shown, not clickable. */
 .button.disabled { opacity: 0.35; pointer-events: none; }
 .launch-note { margin-top: 18px; }
+
+/* Legal pages */
+.legal { max-width: 760px; }
+.legal .updated { margin-top: 14px; }
+.legal h2 { font-size: 22px; margin: 40px 0 10px; letter-spacing: -0.02em; }
+.legal p, .legal li { color: var(--ink-2); font-size: 16px; }
+.legal p + p { margin-top: 10px; }
+.legal ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.legal .lead { margin-top: 24px; font-size: 18px; color: var(--ink); }

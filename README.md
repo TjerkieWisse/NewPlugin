@@ -56,7 +56,7 @@ KITNAP only uses what the two models give it, and the song itself. Nothing is cl
 
 ## Getting the plugin
 
-Download the installer for your system from the repository's **Releases** page:
+Buyers and trial users get the installers from Polar, with their key: on the checkout's confirmation page and in their account (see [Licence keys](#licence-keys)). The builds themselves come from this repository's Actions and Releases:
 
 - **Windows:** `KITNAP-x.y.z-Windows-Setup.exe` installs the VST3 plugin (into `C:\Program Files\Common Files\VST3`, where FL Studio, Ableton and other DAWs look) and the standalone app, plus the AI drum split model, and adds an uninstaller.
 - **macOS:** `KITNAP-x.y.z-macOS.pkg` installs the VST3, the Audio Unit (Logic, GarageBand), the standalone app and the AI drum split model. Click *Customize* to choose.
@@ -97,6 +97,7 @@ KITNAP is sold through [Polar](https://polar.sh), which emails each buyer a lice
 1. In Polar (try it first in the sandbox, [sandbox.polar.sh](https://sandbox.polar.sh), where payments are pretend), create the KITNAP product with a one-time price.
 2. Give it a **License keys** benefit: prefix `KITNAP`, activation limit **2**, customers allowed to deactivate their own activations, no expiry and no usage limit.
    For the trial, a second product *KITNAP Trial* at a price of 0, with its own **License keys** benefit: prefix `KITNAP-TRIAL`, activation limit **1**, **usage limit 3**, no expiry, and a checkout link of its own for the website's trial page.
+   Both products also get a **File Downloads** benefit, *KITNAP installers*, holding the Mac `.pkg` and the Windows `.exe`: buyers and trial users download them on the confirmation page and in their account, and the email links there. For a new version, upload the new installers to that benefit and disable the old ones (everyone with the benefit gets the new files). Polar scans uploads for malware and may hide unsigned installers, so upload signed ones.
 3. Fill in the store details at the top of `CMakeLists.txt`, or pass them when configuring (`-DKITNAP_POLAR_ORGANIZATION_ID=...`):
    - `KITNAP_POLAR_ORGANIZATION_ID`: the organization ID from Polar's settings (required).
    - `KITNAP_POLAR_BENEFIT_ID`: the licence key benefit's ID (optional; then keys of the store's other products don't unlock KITNAP).

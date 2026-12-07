@@ -22,9 +22,9 @@ pipeline and writes `demos/<id>/`). The test beat in there is a placeholder.
 **Before launch:**
 - Each `href="#buy"` with class `buy-link` gets the live Polar checkout link, and the price card's
   "launching soon" line and "Tell me when it launches" button become a Buy button (€49 / $49).
-- `thanks.html`: the installers' download links (`#download-mac`, `#download-windows`) and the live customer portal (`#account`).
-- `try.html`: the "Get a trial key" button becomes a link to the live KITNAP Trial checkout link, the
-  download buttons links to the installers (both are `disabled` until then), and the launch note goes.
+- `try.html`: the "Get your free trial" button becomes a link to the live KITNAP Trial checkout link
+  (`disabled` until then), and the launch note goes.
+- `thanks.html`: check the live customer portal's address (`https://polar.sh/fortyvolts/portal`).
 - Replace the test-beat demo with real tracks.
 - Have a lawyer read `terms.html`, `privacy.html` and `refunds.html` (drafts) and the FAQ answer about
   using the sounds in releases, and add the business's KvK number and address under "Who we are".

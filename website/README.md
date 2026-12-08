@@ -26,6 +26,7 @@ pipeline and writes `demos/<id>/`). The test beat in there is a placeholder.
   (`disabled` until then), and the launch note goes.
 - `thanks.html`: check the live customer portal's address (`https://polar.sh/fortyvolts/portal`).
 - Replace the test-beat demo with real tracks.
+- The installers on Polar are signed: the Mac one signed and notarized (`docs/mac-signing.md`).
 - Have a lawyer read `terms.html`, `privacy.html` and `refunds.html` (drafts) and the FAQ answer about
   using the sounds in releases, and add the business's KvK number and address under "Who we are".
 

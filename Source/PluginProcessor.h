@@ -63,6 +63,9 @@ public:
     // Called (on the message thread) when a song can't be made into a kit because of the licence,
     // e.g. a free trial with no kits left: the editor shows its licence panel.
     std::function<void()> onLicenceNeeded;
+    // A free trial makes one kit at a time: while a trial kit is being counted or made, another song
+    // would stop it and waste it, so new songs are ignored until it's ready.
+    bool isMakingTrialKit() const;
     bool canLoad (const juce::File& file) const;
     const KitState& getKit() const { return kit; }
     float getProgress() const { return progress.load(); }
@@ -107,6 +110,7 @@ private:
         std::array<int, kitnap::numDrumClasses> selection;
     };
     std::unique_ptr<PendingSong> pending; // dropped while another song was still being analysed
+    bool countingTrialKit = false;        // waiting for Polar to count a trial kit
     std::atomic<float> progress { 0.0f };
     std::atomic<int> stage { 0 };
 

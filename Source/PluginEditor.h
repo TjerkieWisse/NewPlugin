@@ -39,6 +39,7 @@ private:
     void refreshPads();
     void browseForFile();
     bool licensedOrAsk();
+    bool trialKitBusy();
     void updateLicenceButton();
     void exportKit();
     void dragPadOut (int pad);

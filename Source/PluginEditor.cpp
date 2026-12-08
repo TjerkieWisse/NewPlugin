@@ -209,13 +209,14 @@ bool KitnapAudioProcessorEditor::isInterestedInFileDrag (const juce::StringArray
     return false;
 }
 
-void KitnapAudioProcessorEditor::fileDragEnter (const juce::StringArray&, int, int) { waveform.setDragHover (true); }
+// While a trial kit is being made, a song dropped on KITNAP is ignored, so the card doesn't light up.
+void KitnapAudioProcessorEditor::fileDragEnter (const juce::StringArray&, int, int) { waveform.setDragHover (! processor.isMakingTrialKit()); }
 void KitnapAudioProcessorEditor::fileDragExit (const juce::StringArray&) { waveform.setDragHover (false); }
 
 void KitnapAudioProcessorEditor::filesDropped (const juce::StringArray& files, int, int)
 {
     waveform.setDragHover (false);
-    if (! licensedOrAsk())
+    if (! licensedOrAsk() || trialKitBusy())
         return;
     for (auto& f : files)
         if (processor.canLoad (juce::File (f)))
@@ -235,9 +236,18 @@ bool KitnapAudioProcessorEditor::licensedOrAsk()
     return false;
 }
 
+// A free trial makes one kit at a time (another song would stop this one and waste it).
+bool KitnapAudioProcessorEditor::trialKitBusy()
+{
+    if (! processor.isMakingTrialKit())
+        return false;
+    waveform.showNotice ("Making a trial kit: drop the next song when this one is ready");
+    return true;
+}
+
 void KitnapAudioProcessorEditor::browseForFile()
 {
-    if (! licensedOrAsk())
+    if (! licensedOrAsk() || trialKitBusy())
         return;
     chooser = std::make_unique<juce::FileChooser> ("Pick a song or drum loop", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,

@@ -69,12 +69,53 @@ int stress (const juce::File& audio, int drops)
     return 0;
 }
 
+// --trial-busy <audio-file> <output-folder>: during a free trial, a song dropped while a trial kit is
+// being made is ignored (stopping that kit would waste it), and the card says so.
+int trialBusy (const juce::File& audio, const juce::File& out)
+{
+    out.createDirectory();
+    auto processor = std::make_unique<KitnapAudioProcessor>();
+    processor->prepareToPlay (44100.0, 512);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (processor->createEditor());
+    juce::SharedResourcePointer<kitnap::LicenceService> licence;
+    licence->previewActivate ("****-E304DA", "Studio Mac");
+    processor->loadFile (audio); // (a trial kit is counted online first; this build can't, so it starts licensed)
+    licence->previewActivate ("****-71C2F0", "Studio Mac", 3, 1);
+    if (auto* panel = editor->findChildWithID ("licencePanel"))
+        panel->setVisible (false);
+    pump (3000);
+    snap (*editor, out.getChildFile ("trial-analysing.png"));
+
+    const auto other = out.getChildFile ("Another Song.wav");
+    audio.copyFileTo (other);
+    const auto before = processor->getProgress();
+    if (auto* target = dynamic_cast<juce::FileDragAndDropTarget*> (editor.get()))
+        target->filesDropped ({ other.getFullPathName() }, 400, 150);
+    processor->loadFile (other);
+    pump (200);
+    snap (*editor, out.getChildFile ("trial-drop-ignored.png"));
+    const bool kept = processor->getKit().sourceName == audio.getFileNameWithoutExtension()
+                   && processor->getKit().status == KitState::Status::analysing && processor->getProgress() >= before;
+    std::cout << "Song dropped during a trial kit: " << (kept ? "ignored" : "REPLACED THE KIT") << "\n";
+
+    while (processor->getKit().status == KitState::Status::analysing)
+        pump (50);
+    pump (100);
+    std::cout << "Trial kit: " << processor->getKit().message << "; another song can go in now: "
+              << (processor->isMakingTrialKit() ? "NO" : "yes") << "\n";
+    other.deleteFile();
+    return kept && ! processor->isMakingTrialKit() ? 0 : 1;
+}
+
 int main (int argc, char** argv)
 {
     if (argc < 3)
         return 1;
 
     juce::ScopedJuceInitialiser_GUI gui;
+    if (juce::String (argv[1]) == "--trial-busy" && argc >= 4)
+        return trialBusy (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]),
+                          juce::File::getCurrentWorkingDirectory().getChildFile (argv[3]));
     if (juce::String (argv[1]) == "--stress" && argc >= 4)
         return stress (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), juce::String (argv[3]).getIntValue());
     const auto cwd = juce::File::getCurrentWorkingDirectory();

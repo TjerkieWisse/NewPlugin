@@ -276,8 +276,15 @@ bool KitnapAudioProcessor::canLoad (const juce::File& file) const
         && const_cast<juce::AudioFormatManager&> (formatManager).findFormatForFileExtension (file.getFileExtension()) != nullptr;
 }
 
+bool KitnapAudioProcessor::isMakingTrialKit() const
+{
+    return licence->record().isTrial() && (countingTrialKit || job != nullptr);
+}
+
 void KitnapAudioProcessor::loadFile (const juce::File& file)
 {
+    if (isMakingTrialKit())
+        return;
     // Making a new kit needs the licence; kits already in a project always open and play.
     if (! licence->canMakeKits())
     {
@@ -291,10 +298,12 @@ void KitnapAudioProcessor::loadFile (const juce::File& file)
         startAnalysis (file, {});
         return;
     }
+    countingTrialKit = true;
     licence->useKit ([safeThis = juce::WeakReference<KitnapAudioProcessor> (this), file] (bool ok)
     {
         if (safeThis == nullptr)
             return;
+        safeThis->countingTrialKit = false;
         if (ok)
             safeThis->startAnalysis (file, {});
         else if (safeThis->onLicenceNeeded != nullptr)

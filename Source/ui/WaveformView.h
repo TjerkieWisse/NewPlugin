@@ -18,6 +18,8 @@ public:
     void tick (double seconds);
     void kitChanged();
     void setDragHover (bool hovering) { dragHover = hovering; repaint(); }
+    // Shows a short note in place of the song's details for a few seconds.
+    void showNotice (const juce::String& text);
 
     std::function<void()> onBrowse;
 
@@ -39,5 +41,7 @@ private:
     double time = 0.0;
     float shownProgress = 0.0f;
     bool dragHover = false;
+    juce::String notice;
+    double noticeUntil = 0.0;
     KitState::Status lastStatus = KitState::Status::empty;
 };

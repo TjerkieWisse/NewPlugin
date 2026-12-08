@@ -123,9 +123,21 @@ void WaveformView::buildMasks (float scale)
     frame = juce::Image (juce::Image::ARGB, mask.getWidth(), mask.getHeight(), true);
 }
 
+void WaveformView::showNotice (const juce::String& text)
+{
+    notice = text;
+    noticeUntil = time + 5.0;
+    repaint();
+}
+
 void WaveformView::tick (double seconds)
 {
     time += seconds;
+    if (notice.isNotEmpty() && time >= noticeUntil)
+    {
+        notice.clear();
+        repaint();
+    }
     shownProgress += 0.15f * (processor.getProgress() - shownProgress);
 
     // Only the waveform moves, plus the percentage while analysing and the card's edge while a file
@@ -174,7 +186,11 @@ void WaveformView::paint (juce::Graphics& g)
     else if (kit.status == KitState::Status::error)
         details = kit.message;
     else if (analysing)
+    {
         details = kit.sourceLengthSeconds > 0.0 ? duration (kit.sourceLengthSeconds) : juce::String ("reading the file");
+        if (processor.isMakingTrialKit())
+            details << "  " << theme::dot() << "  trial kit: the next song can go in when it's ready";
+    }
     else
         details = (kit.sourceLengthSeconds > 0.0 ? duration (kit.sourceLengthSeconds) + "  " + theme::dot() + "  " : juce::String())
                   + "click to load another";
@@ -182,9 +198,10 @@ void WaveformView::paint (juce::Graphics& g)
     g.setColour (theme::ink);
     g.setFont (theme::font (15.0f, theme::Weight::medium));
     g.drawText (title, juce::Rectangle<float> (24.0f, 16.0f, w - 260.0f, 22.0f), juce::Justification::centredLeft, true);
-    g.setColour (kit.status == KitState::Status::error ? theme::error : theme::inkDim);
+    const bool showingNotice = notice.isNotEmpty();
+    g.setColour (showingNotice ? theme::ink : kit.status == KitState::Status::error ? theme::error : theme::inkDim);
     g.setFont (theme::mono (11.0f));
-    g.drawText (details, juce::Rectangle<float> (24.0f, 40.0f, w - 260.0f, 18.0f), juce::Justification::centredLeft, true);
+    g.drawText (showingNotice ? notice : details, juce::Rectangle<float> (24.0f, 40.0f, w - 260.0f, 18.0f), juce::Justification::centredLeft, true);
 
     // How many hits, or how far the analysis is, on the right.
     juce::String big, small;

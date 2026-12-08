@@ -20,8 +20,10 @@ AI runtime. **Developer ID Installer** signs the `.pkg`. Only the account holder
 4. Go to <https://developer.apple.com/account/resources/certificates/list> and click the **+** button.
 5. Under *Software*, choose **Developer ID Application**, then **Continue**. If you're asked for a
    profile type, keep **G2 Sub-CA**. Upload the file from step 3, **Continue**, then **Download**.
-6. Do it again: **+**, then **Developer ID Installer**, upload the same file, and download.
-7. Double-click both downloaded `.cer` files. They go into Keychain Access.
+6. Make a second request file: steps 2 and 3 again, saved under another name (Apple takes each request
+   file only once).
+7. Back on the website: **+**, then **Developer ID Installer**, upload the new file, and download.
+8. Double-click both downloaded `.cer` files. They go into Keychain Access.
 
 ## 2. Export them in one file
 

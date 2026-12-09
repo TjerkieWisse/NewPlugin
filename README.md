@@ -64,7 +64,7 @@ Buyers and trial users get the installers from Polar, with their key: on the che
 
 Then rescan plugins in your DAW. In FL Studio: *Options → Manage plugins → Find installed plugins*, then add KITNAP from the Channel rack.
 
-**Signing.** The Mac installer is signed with the Developer ID and notarized by Apple once the certificates are in the repository's secrets: see [docs/mac-signing.md](docs/mac-signing.md). The Windows installer isn't code-signed yet. Unsigned installers show a warning the first time:
+**Signing.** Every build signs the Mac installer with the Developer ID and has Apple notarize it, so it opens without a warning (the certificates and the notary key are in the repository's secrets: see [docs/mac-signing.md](docs/mac-signing.md)). The Windows installer isn't code-signed yet. Unsigned installers show a warning the first time:
 - **Windows** (SmartScreen): click *More info → Run anyway*.
 - **macOS:** if the installer is blocked, open *System Settings → Privacy & Security* and click *Open Anyway* (on older macOS, right-click the `.pkg` and choose *Open*).
 

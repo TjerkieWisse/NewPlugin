@@ -1,8 +1,8 @@
 # fortyvolts.com
 
 The website: plain HTML and CSS, no build step. `index.html` is the KITNAP page, `thanks.html` is
-where Polar sends buyers after paying (set the checkout link's Success URL to
-`https://fortyvolts.com/thanks`). Fonts (Geist, Geist Mono, Michroma; SIL Open Font License, texts in
+the "getting started" page for buyers (linked from emails, support and the FAQ). The checkout links
+have no Success URL: Polar's own confirmation page shows the key and the installers straight away. Fonts (Geist, Geist Mono, Michroma; SIL Open Font License, texts in
 `fonts/`), the FortyVolts logo and the screenshot are the plugin's own.
 
 **Hosting:** a Cloudflare Worker that only serves these files (`wrangler.jsonc` in the repository

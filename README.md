@@ -92,7 +92,16 @@ KITNAP is sold through [Polar](https://polar.sh), which emails each buyer a lice
 - The activation is kept in `~/Library/Application Support/FortyVolts/KITNAP/licence.json` (Mac), `%LOCALAPPDATA%\FortyVolts\KITNAP\licence.json` (Windows) or `~/.config/FortyVolts/KITNAP/licence.json` (Linux), signed and tied to that computer: copied elsewhere or edited, it doesn't count.
 - KITNAP talks to Polar's public licence API (`/v1/customer-portal/license-keys/activate`, `validate`, `deactivate`), which needs no secret, so nothing in the plugin is secret. Like any plugin's copy protection, a determined cracker can patch it out; this keeps honest people honest.
 
-**Builds now use FortyVolts' Polar sandbox store**, so they need a key from a sandbox test purchase (pay with the test card 4242 4242 4242 4242). Before selling, switch the settings below to the live store. Without a store set, a build has no licence check. To set one up:
+**Builds use FortyVolts' live Polar store** (the settings at the top of `CMakeLists.txt`), so they need a real key: a purchase (a 100% discount code makes a free one for testing) or a trial. For a test build against the **sandbox store** (pretend payments with the test card 4242 4242 4242 4242), configure with its settings:
+
+```bash
+cmake -S . -B build-sandbox -DKITNAP_POLAR_API=https://sandbox-api.polar.sh \
+  -DKITNAP_POLAR_ORGANIZATION_ID=93492df4-98df-4443-9d19-0f12e9c44706 -DKITNAP_POLAR_BENEFIT_ID= -DKITNAP_POLAR_TRIAL_BENEFIT_ID= \
+  -DKITNAP_BUY_URL=https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_XLB7dCxip7oOCtrvBeixUavSc4UmI2pWgbo0R00mvXg/redirect \
+  -DKITNAP_ACCOUNT_URL=https://sandbox.polar.sh/fortyvolts/portal
+```
+
+Without a store set, a build has no licence check. To set one up:
 
 1. In Polar (try it first in the sandbox, [sandbox.polar.sh](https://sandbox.polar.sh), where payments are pretend), create the KITNAP product with a one-time price.
 2. Give it a **License keys** benefit: prefix `KITNAP`, activation limit **2**, customers allowed to deactivate their own activations, no expiry and no usage limit.

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KITNAP VERSION 0.2.0)
+project(KITNAP VERSION 1.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,8 +17,8 @@ option(KITNAP_BUILD_SCREENSHOT "Build the UI screenshot tool (Linux, needs a dis
 
 # Licence keys, sold through Polar (polar.sh). Without an organization ID there is no licence check:
 # anyone can use the build. Set them here, or with -D when configuring.
-# For now these are FortyVolts' Polar *sandbox* store, for testing with test purchases: switch them to
-# the live store (and https://api.polar.sh) before selling.
+# These are FortyVolts' live store. For a test build against the sandbox store (test purchases, test
+# card), pass the sandbox's values with -D: see the README.
 #   KITNAP_POLAR_ORGANIZATION_ID  the store's organization ID (Polar: Settings, General)
 #   KITNAP_POLAR_BENEFIT_ID       optional: the KITNAP licence key benefit, so other products' keys don't count
 #   KITNAP_POLAR_API              https://api.polar.sh, or https://sandbox-api.polar.sh to try with test keys
@@ -27,12 +27,12 @@ option(KITNAP_BUILD_SCREENSHOT "Build the UI screenshot tool (Linux, needs a dis
 #   KITNAP_POLAR_TRIAL_BENEFIT_ID optional: the free trial's licence key benefit (with the one above)
 #   KITNAP_TRIAL_URL              where "Try it free" goes: the website's trial page
 foreach(_setting IN ITEMS
-        "KITNAP_POLAR_ORGANIZATION_ID=93492df4-98df-4443-9d19-0f12e9c44706"
-        "KITNAP_POLAR_BENEFIT_ID="
-        "KITNAP_POLAR_API=https://sandbox-api.polar.sh"
-        "KITNAP_BUY_URL=https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_XLB7dCxip7oOCtrvBeixUavSc4UmI2pWgbo0R00mvXg/redirect"
-        "KITNAP_ACCOUNT_URL=https://sandbox.polar.sh/fortyvolts/portal"
-        "KITNAP_POLAR_TRIAL_BENEFIT_ID="
+        "KITNAP_POLAR_ORGANIZATION_ID=ddfbd42d-d9c2-4004-a9f2-5f35b36a86df"
+        "KITNAP_POLAR_BENEFIT_ID=19cd5e90-92a0-48c9-975b-0f120e049466"
+        "KITNAP_POLAR_API=https://api.polar.sh"
+        "KITNAP_BUY_URL=https://buy.polar.sh/polar_cl_x36XZTsYDx9LmaBfk5uyBQpEnsWxxmsA7Fn4V1DVYN6"
+        "KITNAP_ACCOUNT_URL=https://polar.sh/fortyvolts/portal"
+        "KITNAP_POLAR_TRIAL_BENEFIT_ID=d1408e05-2b54-47f7-a5d4-0acc3816db23"
         "KITNAP_TRIAL_URL=https://fortyvolts.com/try")
     string(FIND "${_setting}" "=" _eq)
     string(SUBSTRING "${_setting}" 0 ${_eq} _name)

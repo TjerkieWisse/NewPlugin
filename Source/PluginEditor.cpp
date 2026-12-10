@@ -201,10 +201,17 @@ juce::Rectangle<int> KitnapAudioProcessorEditor::volumeTile() const
 }
 
 //==============================================================================
+// A song to make a kit from: a file KITNAP can read, but never one of its own pads. A quick tap on a
+// pad can turn into a drag that ends on KITNAP itself, and that pad must not become the next song.
+bool KitnapAudioProcessorEditor::isSong (const juce::File& file) const
+{
+    return processor.canLoad (file) && ! file.isAChildOf (KitnapAudioProcessor::padDragFolder());
+}
+
 bool KitnapAudioProcessorEditor::isInterestedInFileDrag (const juce::StringArray& files)
 {
     for (auto& f : files)
-        if (processor.canLoad (juce::File (f)))
+        if (isSong (juce::File (f)))
             return true;
     return false;
 }
@@ -216,12 +223,11 @@ void KitnapAudioProcessorEditor::fileDragExit (const juce::StringArray&) { wavef
 void KitnapAudioProcessorEditor::filesDropped (const juce::StringArray& files, int, int)
 {
     waveform.setDragHover (false);
-    if (! licensedOrAsk() || trialKitBusy())
-        return;
     for (auto& f : files)
-        if (processor.canLoad (juce::File (f)))
+        if (const juce::File song (f); isSong (song))
         {
-            processor.loadFile (juce::File (f));
+            if (licensedOrAsk() && ! trialKitBusy())
+                processor.loadFile (song);
             return;
         }
 }
@@ -276,8 +282,7 @@ void KitnapAudioProcessorEditor::exportKit()
 
 void KitnapAudioProcessorEditor::dragPadOut (int pad)
 {
-    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("KITNAP");
-    const auto file = processor.writePadToFile (pad, folder);
+    const auto file = processor.writePadToFile (pad, KitnapAudioProcessor::padDragFolder());
     if (file.existsAsFile())
         juce::DragAndDropContainer::performExternalDragDropOfFiles ({ file.getFullPathName() }, false, this);
 }

@@ -14,7 +14,7 @@ Runs as VST3 (any DAW), AU (Logic, GarageBand) and as a standalone app.
 2. Drop an audio file on the song card at the top, or click it to browse. WAV, AIFF, FLAC, MP3 and OGG all work.
 3. Watch the drums get kidnapped: the waveform fills with colour while the AI separates the drums from the rest of the song, splits them into kick, snare, toms, hi-hat and cymbals, and cuts out the sounds. A full song takes a few minutes; the kit is saved with your project, so this only happens once.
 4. Click a pad to hear it. Use ‹ › to flip through variations, for example when a track has two different snares, or on the cymbals pad its closed and open hi-hat, crash and ride. Each pad shows how many of the hits the AI heard sound like its current sound.
-5. Drag a pad onto a track or into your sampler to get the WAV, or press **Export kit** for a folder with all of them.
+5. Drag a pad onto a track or into your sampler to get the WAV, or press **Export kit** for a folder with all of them. A pad let go over KITNAP itself does nothing, so a quick tap that turns into a drag never loads the pad as a new song.
 
 When the kit is ready the song's waveform glows in a slowly flowing colour gradient, and a pad's tile lights up in it while its sound plays.
 
@@ -150,7 +150,7 @@ The plugins end up in `build/KITNAP_artefacts/Release/`. The build downloads ONN
 
 On a Mac, `KITNAP_CPU_ONLY=1` runs the models on the CPU, `KITNAP_FORCE_GPU=1` on the GPU (without timing which is faster), and `KITNAP_ORT_LOG=1` shows ONNX Runtime's details (such as how much of each model Core ML takes on). CI separates and splits a few seconds of the synthetic beat both ways and checks the results match (GitHub's Mac runners have no real GPU, so there Core ML is slow and KITNAP picks the CPU by itself).
 
-On Linux, `-DKITNAP_BUILD_SCREENSHOT=ON` also builds `KitnapScreenshot`, which renders the UI to PNGs (run it under `xvfb-run`).
+On Linux, `-DKITNAP_BUILD_SCREENSHOT=ON` also builds `KitnapScreenshot`, which renders the UI to PNGs (run it under `xvfb-run`); `KitnapScreenshot --pad-drop <song> <folder>` checks that a pad dropped on KITNAP itself isn't loaded as a song.
 
 ## Project layout
 

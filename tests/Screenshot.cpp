@@ -2,6 +2,7 @@
 // mid-analysis, with a finished kit (pads just hit), at rest, and with the credits open. Built with
 // KITNAP_LICENCE_PREVIEW, so activating is only pretended.
 // Usage: KitnapScreenshot <audio-file> <output-folder>
+//        (or --trial-busy, --pad-drop or --stress, below)
 
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
@@ -107,12 +108,49 @@ int trialBusy (const juce::File& audio, const juce::File& out)
     return kept && ! processor->isMakingTrialKit() ? 0 : 1;
 }
 
+// --pad-drop <audio-file> <output-folder>: a pad dragged out of KITNAP and let go over KITNAP itself
+// (a quick tap that turned into a drag) is ignored, while a copy of it elsewhere still loads as a song.
+int padDrop (const juce::File& audio, const juce::File& out)
+{
+    out.createDirectory();
+    auto processor = std::make_unique<KitnapAudioProcessor>();
+    processor->prepareToPlay (44100.0, 512);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (processor->createEditor());
+    juce::SharedResourcePointer<kitnap::LicenceService> licence;
+    licence->previewActivate ("****-E304DA", "Studio Mac");
+    processor->loadFile (audio);
+    while (processor->getKit().status == KitState::Status::analysing)
+        pump (50);
+    const auto kitName = processor->getKit().sourceName;
+    std::cout << "Kit: " << processor->getKit().message << "\n";
+
+    auto* target = dynamic_cast<juce::FileDragAndDropTarget*> (editor.get());
+    const auto pad = processor->writePadToFile (0, KitnapAudioProcessor::padDragFolder());
+    if (target == nullptr || ! pad.existsAsFile())
+        return 1;
+    const bool wanted = target->isInterestedInFileDrag ({ pad.getFullPathName() });
+    target->filesDropped ({ pad.getFullPathName() }, 400, 150);
+    pump (300);
+    const bool kept = processor->getKit().status == KitState::Status::ready && processor->getKit().sourceName == kitName;
+    std::cout << "Pad dropped on KITNAP: " << (! wanted && kept ? "ignored" : "LOADED AS A SONG") << "\n";
+
+    const auto copy = out.getChildFile ("Pad copy.wav");
+    pad.copyFileTo (copy);
+    const bool copyWanted = target->isInterestedInFileDrag ({ copy.getFullPathName() });
+    std::cout << "The same file from another folder: " << (copyWanted ? "accepted" : "REFUSED") << "\n";
+    copy.deleteFile();
+    return ! wanted && kept && copyWanted ? 0 : 1;
+}
+
 int main (int argc, char** argv)
 {
     if (argc < 3)
         return 1;
 
     juce::ScopedJuceInitialiser_GUI gui;
+    if (juce::String (argv[1]) == "--pad-drop" && argc >= 4)
+        return padDrop (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]),
+                        juce::File::getCurrentWorkingDirectory().getChildFile (argv[3]));
     if (juce::String (argv[1]) == "--trial-busy" && argc >= 4)
         return trialBusy (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]),
                           juce::File::getCurrentWorkingDirectory().getChildFile (argv[3]));

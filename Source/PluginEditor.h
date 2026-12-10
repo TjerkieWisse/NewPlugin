@@ -38,6 +38,7 @@ private:
     void timerCallback() override;
     void refreshPads();
     void browseForFile();
+    bool isSong (const juce::File&) const;
     bool licensedOrAsk();
     bool trialKitBusy();
     void updateLicenceButton();

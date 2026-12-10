@@ -85,6 +85,9 @@ public:
     juce::Array<juce::File> exportKit (const juce::File& parentFolder) const;
     juce::String padFileName (int pad) const;
 
+    // Where a pad dragged out of KITNAP is written for the drag (a temporary folder).
+    static juce::File padDragFolder();
+
     juce::AudioProcessorValueTreeState apvts;
 
 private:

@@ -470,6 +470,11 @@ juce::File KitnapAudioProcessor::writePadToFile (int pad, const juce::File& fold
     return block.getSize() > 0 && file.replaceWithData (block.getData(), block.getSize()) ? file : juce::File();
 }
 
+juce::File KitnapAudioProcessor::padDragFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("KITNAP");
+}
+
 juce::Array<juce::File> KitnapAudioProcessor::exportKit (const juce::File& parentFolder) const
 {
     auto folder = parentFolder.getChildFile (juce::File::createLegalFileName (

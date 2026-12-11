@@ -74,5 +74,14 @@ public:
                                                         const std::function<void (float)>& progress,
                                                         const std::function<bool()>& shouldCancel,
                                                         juce::String& error, Stopper* stopper = nullptr);
+
+    // The split leaves a faint copy of every drum in the other parts: the snare's crack can be heard
+    // in the kick part, say. This takes `from`'s copy out of `part` (both indexed by DrumPart): in
+    // every small slice of the sound (46 ms and 21 Hz below 1 kHz, 12 ms and 86 Hz above) where `part`
+    // is more than 15 dB under `from` over a third of an octave around it, `part` is turned down. It
+    // looks at `from` only: against the hi-hat part too, a kick on the same beat as a hat would lose
+    // some of its click. When `shouldCancel` says so, it stops within moments, leaving `part` half done.
+    static void reduceBleed (std::vector<juce::AudioBuffer<float>>& parts, DrumPart part, DrumPart from,
+                             const std::function<bool()>& shouldCancel = {});
 };
 } // namespace kitnap

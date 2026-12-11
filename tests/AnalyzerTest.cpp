@@ -362,9 +362,13 @@ int extractWithAI (const juce::File& in, const juce::File& out, bool wholeSong)
     const auto drums = separate (sections.join (audio), rate);
     if (drums.getNumSamples() == 0)
         return 1;
-    const auto parts = split (drums);
+    auto parts = split (drums);
     if (parts.empty())
         return 1;
+    // As the plugin does: the snare's bleed out of the kick part (KITNAP_KEEP_BLEED leaves it in, to
+    // compare).
+    if (juce::SystemStats::getEnvironmentVariable ("KITNAP_KEEP_BLEED", {}).isEmpty())
+        DrumSeparator::reduceBleed (parts, DrumSeparator::DrumPart::kick, DrumSeparator::DrumPart::snare);
     // As the plugin does: clean hits come from the drum stem, or from the song where it's only drums.
     const auto song = DrumSeparator::toModelRate (sections.join (audio), rate);
     DrumAnalyzer::Sources sources { &drums, &song };
@@ -379,7 +383,7 @@ int extractWithAI (const juce::File& in, const juce::File& out, bool wholeSong)
     printKit (result);
     if (out != juce::File())
     {
-        // The kit, plus what the AI made of the sections (joined), for listening to.
+        // The kit, plus what the AI made of the sections (joined; the kick without the snare's bleed), for listening to.
         writeKit (result, out);
         out.getChildFile ("parts").createDirectory();
         writeWav (drums, DrumSeparator::modelSampleRate, out.getChildFile ("parts/drums.wav"));
@@ -575,6 +579,83 @@ bool sectionTest()
     return ok;
 }
 
+// The snare's bleed taken out of the kick part: the synthetic beat's parts, with a faint copy of the
+// snare in the kick part (-48 dB, like the bleed the AI split leaves). Afterwards the copy is at least
+// 20 dB quieter, the kicks themselves are the same (to -30 dB; the hats play on the same beats as most
+// of them), the other parts are untouched, and a kick part with a silent snare part comes out as it
+// went in.
+bool bleedTest()
+{
+    auto beat = makeBeat();
+    std::vector<juce::AudioBuffer<float>> clean, parts;
+    for (auto& p : beat.parts)
+        clean.push_back (toStereo (p));
+    const auto snareSound = makeSnare();
+    for (int at : beat.hits[(size_t) SplitPart::snare])
+        add (beat.parts[(size_t) SplitPart::kick], snareSound, at, 0.004f);
+    for (auto& p : beat.parts)
+        parts.push_back (toStereo (p));
+    const auto before = parts;
+    DrumSeparator::reduceBleed (parts, DrumSeparator::DrumPart::kick, DrumSeparator::DrumPart::snare);
+
+    auto energy = [] (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& minus, int from, int to)
+    {
+        double e = 0.0;
+        for (int i = std::max (0, from); i < std::min (to, a.getNumSamples()); ++i)
+        {
+            const double d = a.getSample (0, i) - minus.getSample (0, i);
+            e += d * d;
+        }
+        return e;
+    };
+    auto db = [] (double a, double b) { return 10.0 * std::log10 ((a + 1e-30) / (b + 1e-30)); };
+    juce::AudioBuffer<float> silence (2, clean[0].getNumSamples());
+    silence.clear();
+    const auto kick = (size_t) SplitPart::kick;
+
+    // The copy: at the snare's hits where no kick is sounding.
+    double bleedBefore = 0.0, bleedAfter = 0.0, own = 0.0, changed = 0.0;
+    for (int at : beat.hits[(size_t) SplitPart::snare])
+    {
+        const int end = at + (int) (0.12 * sr);
+        if (energy (clean[kick], silence, at, end) > 1e-9)
+            continue;
+        bleedBefore += energy (before[kick], clean[kick], at, end);
+        bleedAfter += energy (parts[kick], clean[kick], at, end);
+    }
+    for (int at : beat.hits[kick])
+    {
+        const int end = at + (int) (0.1 * sr);
+        own += energy (clean[kick], silence, at, end);
+        changed += energy (parts[kick], clean[kick], at, end);
+    }
+    const double less = db (bleedAfter, bleedBefore), difference = db (changed, own);
+    std::cout << "Snare in the kick part: " << juce::String (less, 1) << " dB; the kicks changed by "
+              << juce::String (difference, 1) << " dB\n";
+    bool ok = less <= -20.0 && difference <= -30.0;
+
+    auto mostChanged = [] (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b)
+    {
+        float worst = 0.0f;
+        for (int ch = 0; ch < a.getNumChannels(); ++ch)
+            for (int i = 0; i < a.getNumSamples(); ++i)
+                worst = std::max (worst, std::abs (a.getSample (ch, i) - b.getSample (ch, i)));
+        return worst;
+    };
+    for (size_t p = 0; p < parts.size(); ++p)
+        if (p != kick && mostChanged (parts[p], before[p]) > 0.0f)
+            ok = false;
+
+    // With nothing in the snare part, the kick part comes out as it went in.
+    std::vector<juce::AudioBuffer<float>> alone { clean[kick], silence };
+    DrumSeparator::reduceBleed (alone, DrumSeparator::DrumPart::kick, DrumSeparator::DrumPart::snare);
+    const float worst = mostChanged (alone[0], clean[kick]);
+    std::cout << "A kick part alone, most changed sample: " << worst << "\n";
+    ok = ok && worst < 1e-4f;
+    std::cout << (ok ? "Bleed OK\n" : "  FAIL: bleed not taken out, a kick changed, or another part touched\n");
+    return ok;
+}
+
 //==============================================================================
 // The synthetic test: five clean parts, so the right answer is known exactly.
 int syntheticTest (const juce::File& out)
@@ -679,6 +760,7 @@ int syntheticTest (const juce::File& out)
     if (out != juce::File())
         writeKit (result, out);
     ok = sectionTest() && ok;
+    ok = bleedTest() && ok;
     std::cout << (ok ? "PASS" : "FAIL") << "\n";
     return ok ? 0 : 1;
 }

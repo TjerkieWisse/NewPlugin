@@ -162,11 +162,11 @@ public:
         }
 
         stage.store ((int) KitState::Stage::splitting);
-        const auto parts = DrumSeparator::split (drums, { DrumSeparator::DrumPart::kick, DrumSeparator::DrumPart::snare,
-                                                          DrumSeparator::DrumPart::toms, DrumSeparator::DrumPart::hihat,
-                                                          DrumSeparator::DrumPart::cymbals },
-                                                 [this] (float p) { progress.store (separateEnd + (splitEnd - separateEnd) * p); },
-                                                 cancel, error, &stopper);
+        auto parts = DrumSeparator::split (drums, { DrumSeparator::DrumPart::kick, DrumSeparator::DrumPart::snare,
+                                                    DrumSeparator::DrumPart::toms, DrumSeparator::DrumPart::hihat,
+                                                    DrumSeparator::DrumPart::cymbals },
+                                           [this] (float p) { progress.store (separateEnd + (splitEnd - separateEnd) * p); },
+                                           cancel, error, &stopper);
         if (threadShouldExit())
             return;
         if ((int) parts.size() != numSplitParts)
@@ -174,6 +174,11 @@ public:
             output->error = "AI drum split failed: " + error;
             return;
         }
+
+        // The split leaves a faint copy of every drum in the other parts: the snare's out of the kick.
+        DrumSeparator::reduceBleed (parts, DrumSeparator::DrumPart::kick, DrumSeparator::DrumPart::snare, cancel);
+        if (threadShouldExit())
+            return;
 
         stage.store ((int) KitState::Stage::analysing);
         output->analysisSampleRate = DrumSeparator::modelSampleRate;

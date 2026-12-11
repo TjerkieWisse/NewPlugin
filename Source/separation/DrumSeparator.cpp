@@ -1,5 +1,6 @@
 #include "DrumSeparator.h"
 #include <juce_dsp/juce_dsp.h>
+#include <thread>
 
 #if KITNAP_HAS_ONNX
  #include <onnxruntime_c_api.h>
@@ -754,6 +755,162 @@ juce::AudioBuffer<float> DrumSeparator::separate (const juce::AudioBuffer<float>
     error = unavailableReason();
     return {};
    #endif
+}
+
+namespace
+{
+// reduceBleed's work on one band, in frames of `order`-sized windows, bin by bin: where `part` is far
+// quieter than `other` around there, it's turned down.
+void turnDownBleed (juce::AudioBuffer<float>& part, const juce::AudioBuffer<float>& other, int order,
+                    const std::function<bool()>& shouldCancel)
+{
+    using Complex = juce::dsp::Complex<float>;
+    const int size = 1 << order, hop = size / 4, bins = size / 2 + 1, length = part.getNumSamples();
+
+    // A periodic Hann window, for analysis and resynthesis: at a quarter-window hop, the squared
+    // windows of the frames over any sample add up to 1.5.
+    std::vector<float> window ((size_t) size);
+    for (int i = 0; i < size; ++i)
+        window[(size_t) i] = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) size);
+    const float overlapGain = 1.5f;
+
+    // The part is kept as it is while it is no more than 15 dB under the other; below that it is
+    // turned down another 2 dB for every dB further under, so the other drum's faint copy, 30 to 60 dB
+    // under that drum's own part, all but goes, while the part's own sound, even where the other
+    // drum is louder at that moment, stays. The levels are compared over a third of an octave around
+    // each bin: the copy can come out as narrow peaks, which on their own are much closer to the
+    // other drum than the copy as a whole.
+    const double keptDown = std::pow (10.0, -15.0 / 10.0);
+    std::vector<int> lowestBin ((size_t) bins), highestBin ((size_t) bins);
+    for (int b = 0; b < bins; ++b)
+    {
+        lowestBin[(size_t) b] = (int) std::floor (b * std::pow (2.0, -1.0 / 6.0));
+        highestBin[(size_t) b] = std::min (bins - 1, (int) std::ceil (b * std::pow (2.0, 1.0 / 6.0)));
+    }
+
+    // Two channels go through one complex FFT, the left as its real part and the right as its
+    // imaginary part: half the work of one real FFT each, and since a bin's gain is real and the
+    // same for its mirror bin, the gains apply to both channels at once.
+    juce::dsp::FFT fft (order);
+    std::vector<Complex> frame ((size_t) size), scratch ((size_t) size);
+    std::vector<std::vector<Complex>> spectra ((size_t) (part.getNumChannels() + 1) / 2, std::vector<Complex> ((size_t) size));
+    std::vector<float> ownPower ((size_t) bins), otherPower ((size_t) bins), gains ((size_t) bins);
+    std::vector<double> ownSum ((size_t) bins + 1), otherSum ((size_t) bins + 1);
+    juce::AudioBuffer<float> out (part.getNumChannels(), length + size);
+    out.clear();
+
+    // Each channel pair's spectrum into `spectrum`, and both channels' power added to `power`: half
+    // the bin's and its mirror bin's.
+    auto analyse = [&] (const juce::AudioBuffer<float>& audio, int pair, int start, std::vector<Complex>& spectrum,
+                        std::vector<float>& power)
+    {
+        const float* left = audio.getReadPointer (2 * pair);
+        const float* right = 2 * pair + 1 < audio.getNumChannels() ? audio.getReadPointer (2 * pair + 1) : nullptr;
+        std::fill (frame.begin(), frame.end(), Complex());
+        for (int i = std::max (0, -start); i < size && start + i < audio.getNumSamples(); ++i)
+            frame[(size_t) i] = { left[start + i] * window[(size_t) i], right != nullptr ? right[start + i] * window[(size_t) i] : 0.0f };
+        fft.perform (frame.data(), spectrum.data(), false);
+        for (int b = 0; b < bins; ++b)
+            power[(size_t) b] += 0.5f * (std::norm (spectrum[(size_t) b]) + std::norm (spectrum[(size_t) ((size - b) % size)]));
+    };
+
+    // Frames start a window early, so every sample is covered by the same number of frames.
+    for (int start = hop - size, n = 0; start < length; start += hop, ++n)
+    {
+        if (n % 256 == 0 && shouldCancel && shouldCancel())
+            return;
+        std::fill (ownPower.begin(), ownPower.end(), 0.0f);
+        std::fill (otherPower.begin(), otherPower.end(), 0.0f);
+        for (int pair = 0; pair < (int) spectra.size(); ++pair)
+            analyse (part, pair, start, spectra[(size_t) pair], ownPower);
+        for (int pair = 0; pair < (other.getNumChannels() + 1) / 2; ++pair)
+            analyse (other, pair, start, scratch, otherPower);
+
+        // Running sums over the bins, so each bin's third of an octave is a difference of two.
+        for (int b = 0; b < bins; ++b)
+        {
+            ownSum[(size_t) b + 1] = ownSum[(size_t) b] + ownPower[(size_t) b];
+            otherSum[(size_t) b + 1] = otherSum[(size_t) b] + otherPower[(size_t) b];
+        }
+        for (int b = 0; b < bins; ++b)
+        {
+            const auto from = (size_t) lowestBin[(size_t) b], to = (size_t) highestBin[(size_t) b] + 1;
+            const double own = std::max (0.0, ownSum[to] - ownSum[from]);
+            const double others = std::max (0.0, otherSum[to] - otherSum[from]) * keptDown;
+            gains[(size_t) b] = own >= others ? 1.0f : (float) ((own / others) * (own / others));
+        }
+
+        for (int pair = 0; pair < (int) spectra.size(); ++pair)
+        {
+            const auto& spectrum = spectra[(size_t) pair];
+            for (int i = 0; i < size; ++i)
+                scratch[(size_t) i] = spectrum[(size_t) i] * gains[(size_t) std::min (i, size - i)];
+            fft.perform (scratch.data(), frame.data(), true);
+            float* left = out.getWritePointer (2 * pair);
+            float* right = 2 * pair + 1 < out.getNumChannels() ? out.getWritePointer (2 * pair + 1) : nullptr;
+            for (int i = std::max (0, -start); i < size; ++i)
+            {
+                const float w = window[(size_t) i] / overlapGain;
+                left[start + i] += frame[(size_t) i].real() * w;
+                if (right != nullptr)
+                    right[start + i] += frame[(size_t) i].imag() * w;
+            }
+        }
+    }
+    for (int ch = 0; ch < part.getNumChannels(); ++ch)
+        part.copyFrom (ch, 0, out, ch, 0, length);
+}
+
+// The lows of a buffer, with no phase shift: a Butterworth low-pass run forwards, then backwards.
+void lowsOf (juce::AudioBuffer<float>& audio, double cutoff)
+{
+    const auto coefficients = juce::IIRCoefficients::makeLowPass (DrumSeparator::modelSampleRate, cutoff);
+    const int n = audio.getNumSamples();
+    for (int ch = 0; ch < audio.getNumChannels(); ++ch)
+    {
+        float* x = audio.getWritePointer (ch);
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            juce::IIRFilter filter;
+            filter.setCoefficients (coefficients);
+            filter.processSamples (x, n);
+            std::reverse (x, x + n);
+        }
+    }
+}
+} // namespace
+
+void DrumSeparator::reduceBleed (std::vector<juce::AudioBuffer<float>>& parts, DrumPart part, DrumPart from,
+                                 const std::function<bool()>& shouldCancel)
+{
+    const auto p = (size_t) part, f = (size_t) from;
+    if (p == f || std::max (p, f) >= parts.size() || parts[p].getNumSamples() == 0 || parts[f].getNumSamples() == 0)
+        return;
+    auto& target = parts[p];
+    const auto& source = parts[f];
+
+    // Two bands, each looked at in its own detail. Below lowsCutoff, where a kick's ringing and a
+    // snare's body sit only a few tens of Hz apart, in 46 ms windows (21 Hz apart); above it, where
+    // a snare's crack must be caught right as it starts, in 12 ms windows (86 Hz apart). The bands
+    // add up to the part exactly.
+    constexpr double lowsCutoff = 1000.0;
+    juce::AudioBuffer<float> targetLows, sourceLows, sourceHighs;
+    targetLows.makeCopyOf (target);
+    lowsOf (targetLows, lowsCutoff);
+    sourceLows.makeCopyOf (source);
+    lowsOf (sourceLows, lowsCutoff);
+    sourceHighs.makeCopyOf (source);
+    for (int ch = 0; ch < target.getNumChannels(); ++ch)
+        target.addFrom (ch, 0, targetLows, ch, 0, target.getNumSamples(), -1.0f);
+    for (int ch = 0; ch < source.getNumChannels(); ++ch)
+        sourceHighs.addFrom (ch, 0, sourceLows, ch, 0, source.getNumSamples(), -1.0f);
+
+    // The two bands at the same time, as they share nothing.
+    std::thread lowsThread ([&] { turnDownBleed (targetLows, sourceLows, 11, shouldCancel); });
+    turnDownBleed (target, sourceHighs, 9, shouldCancel);
+    lowsThread.join();
+    for (int ch = 0; ch < target.getNumChannels(); ++ch)
+        target.addFrom (ch, 0, targetLows, ch, 0, target.getNumSamples());
 }
 
 std::vector<juce::AudioBuffer<float>> DrumSeparator::split (const juce::AudioBuffer<float>& drums,
